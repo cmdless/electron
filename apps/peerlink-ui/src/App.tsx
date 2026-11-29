@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createBrowserAuth, NotSignedIn } from '@cmdless/auth-sdk/browser'
-import { createRtcHost, dropboxApp, dropboxSignaling } from '@cmdless/rtc-sdk/browser'
+import { createDropbox, dropboxApp, dropboxFiles, needsSignIn } from '@cmdless/folder-sdk'
+import { createRtcHost, fileSignaling } from '@cmdless/rtc-sdk/browser'
 import type { Device, RtcHost } from '@cmdless/rtc-sdk/browser'
 import type { AdvertisedOffer, LinkTarget, PeerlinkInfo } from '@cmdless/peerlink-sdk'
 import { hangarProtocol } from '@cmdless/hangar-sdk'
@@ -9,10 +10,10 @@ import type { AgentsState, HostState } from '@cmdless/hangar-sdk'
 // the same Dropbox app the daemons use, signed in to from this page, which
 // is also where Dropbox sends the sign-in back to
 const auth = createBrowserAuth({ ...dropboxApp(), redirectUri: `${window.location.origin}/` })
-const signaling = dropboxSignaling(async retry => {
+const signaling = fileSignaling(dropboxFiles(createDropbox(async retry => {
   if (retry) auth.expire()
   return auth.getToken()
-}, reason => reason instanceof NotSignedIn)
+})), reason => needsSignIn(reason) || reason instanceof NotSignedIn)
 
 type PeerlinkDevice = Device<PeerlinkInfo>
 const offersOf = (device: PeerlinkDevice) => Object.values(device.info?.offers ?? {})

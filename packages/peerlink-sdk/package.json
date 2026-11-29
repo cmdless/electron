@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@cmdless/core": "*",
+    "@cmdless/folder-sdk": "*",
     "@cmdless/rpc-sdk": "*",
     "@cmdless/rtc-sdk": "*"
   }

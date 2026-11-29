@@ -30,9 +30,10 @@
   "dependencies": {
     "@cmdless/auth": "*",
     "@cmdless/auth-sdk": "*",
+    "@cmdless/folder-sdk": "*",
     "@cmdless/gh-approvals-protocol": "*",
     "@cmdless/rpc-sdk": "*",
-    "@cmdless/rtc-sdk": "*",
+    "@cmdless/tunnel-sdk": "*",
     "@cmdless/ui-sdk": "*"
   },
   "devDependencies": {

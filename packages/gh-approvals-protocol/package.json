@@ -29,10 +29,12 @@
   ],
   "scripts": {
     "prebuild": "rimraf dist node_modules/.tmp",
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "test": "node ../../scripts/run-tests.mjs"
   },
   "dependencies": {
+    "@cmdless/folder-sdk": "*",
     "@cmdless/rpc-sdk": "*",
-    "@cmdless/rtc-sdk": "*"
+    "@cmdless/tunnel-sdk": "*"
   }
 }

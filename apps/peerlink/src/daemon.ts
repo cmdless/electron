@@ -5,7 +5,8 @@ import { memory } from '@cmdless/rpc-sdk';
 import { createSocketServer, file } from '@cmdless/rpc-sdk/node';
 import { getPeerlinkSocketPath, peerlinkProtocol } from '@cmdless/peerlink-sdk/node';
 import type { AccountState, Device, OfferParams, PeerlinkInfo, ProviderSettings } from '@cmdless/peerlink-sdk';
-import { accountOf, createRtcHost, providerLabel, signalingFor } from '@cmdless/rtc-sdk/node';
+import { accountOf, filesFor, providerLabel } from '@cmdless/folder-sdk/node';
+import { createRtcHost, fileSignaling } from '@cmdless/rtc-sdk/node';
 import type { Device as RtcDevice, RtcHost } from '@cmdless/rtc-sdk/node';
 import { ensureAuth, providerKey } from '@cmdless/auth-sdk/node';
 import type { ProviderStatus } from '@cmdless/auth-sdk/node';
@@ -83,8 +84,8 @@ async function main() {
   // the provider's account, if it has one - a folder doesn't
   const appOf = (provider: ProviderSettings) => accountOf(provider);
 
-  const signalingOf = (provider: ProviderSettings) => signalingFor(provider, async () =>
-    (await auth.request.getToken({ provider: appOf(provider)!, interactive: false })).accessToken);
+  const signalingOf = (provider: ProviderSettings) => fileSignaling(filesFor(provider, async () =>
+    (await auth.request.getToken({ provider: appOf(provider)!, interactive: false })).accessToken));
 
   // what this device advertises: its offers, without their addresses
   const advertised = (): PeerlinkInfo => ({

@@ -2,7 +2,7 @@ import { UIHost } from '@cmdless/ui-sdk/node';
 import type { RemoteTray, TrayMenuItem } from '@cmdless/ui-sdk/node';
 import type { RpcStore } from '@cmdless/rpc-sdk';
 import type { AccountState, Device, HostState, Offer, SettingsState } from '@cmdless/peerlink-sdk';
-import { accountOf, providerLabel } from '@cmdless/rtc-sdk';
+import { accountOf, providerLabel } from '@cmdless/folder-sdk';
 
 type PeerlinkStore = RpcStore<{
   host: HostState;

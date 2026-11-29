@@ -1,14 +1,16 @@
 // For tabs: the trays on a provider, and asking one of them about a pull
-// request or a run. Over rtc-sdk's browser host - which finds the trays
-// through the provider and connects to them over WebRTC - and tabProtocol,
-// on the channel each connection opens.
+// request or a run. Over tunnel-sdk's client - which finds each tray's
+// tunnel through the provider's files and connects to it - and tabProtocol,
+// on each connection.
 
-import { accountSignaling, createRtcHost, DEFAULT_ICE_SERVERS } from '@cmdless/rtc-sdk/browser';
-import type { ConnectOptions, Device, GetToken, IceServer, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/browser';
-import { isTrayInfo, TAB_LABEL, tabProtocol } from '../index.js';
+import { accountFiles } from '@cmdless/folder-sdk';
+import type { GetToken, ProviderSettings } from '@cmdless/folder-sdk';
+import { createTunnelClient } from '@cmdless/tunnel-sdk';
+import type { TunnelClient, TunnelDevice } from '@cmdless/tunnel-sdk';
+import { isTrayInfo, tabProtocol } from '../index.js';
 import type { Choices, Chosen, TrayInfo } from '../index.js';
 
-export { isTrayInfo, TAB_LABEL, tabProtocol, TRAY_APP } from '../index.js';
+export { isTrayInfo, tabProtocol, TRAY_APP } from '../index.js';
 export type { Choices, Chosen, Target, TrayInfo } from '../index.js';
 
 // a tray that's online: its device, and whose it is
@@ -32,7 +34,7 @@ export type TrayClient = {
   trays(): Tray[];
   // every change to them - returns a function that stops listening
   onTrays(listener: (trays: Tray[]) => void): () => void;
-  connect(deviceId: string, options?: ConnectOptions): Promise<TrayConnection>;
+  connect(deviceId: string, options?: { timeoutMs?: number }): Promise<TrayConnection>;
 };
 
 export type TrayClientOptions = {
@@ -41,24 +43,24 @@ export type TrayClientOptions = {
   user: string;
 };
 
-const traysIn = (devices: Record<string, Device<unknown>>): Tray[] => Object.entries(devices)
-  .filter((entry): entry is [string, Device<TrayInfo>] => entry[1].online && isTrayInfo(entry[1].info))
+const traysIn = (devices: Record<string, TunnelDevice<unknown>>): Tray[] => Object.entries(devices)
+  .filter((entry): entry is [string, TunnelDevice<TrayInfo>] => entry[1].online && isTrayInfo(entry[1].info))
   .map(([deviceId, device]) => ({ deviceId, user: device.info.user }))
   .sort((a, b) => a.user.localeCompare(b.user));
 
-// the trays an RTC host sees, and connections to them - for a host of your
-// own; createTrayClient makes one
-export function trayClient(host: RtcHost<unknown>, { user }: TrayClientOptions): TrayClient {
+// the trays a tunnel client sees, and connections to them - for a client of
+// your own; createTrayClient makes one
+export function trayClient(tunnels: TunnelClient<unknown>, { user }: TrayClientOptions): TrayClient {
   return {
-    trays: () => traysIn(host.devices),
-    onTrays: listener => host.onDevices(devices => listener(traysIn(devices))),
+    trays: () => traysIn(tunnels.devices),
+    onTrays: listener => tunnels.onDevices(devices => listener(traysIn(devices))),
     async connect(deviceId, options) {
-      const device = host.devices[deviceId];
+      const device = tunnels.devices[deviceId];
       if (!device || !isTrayInfo(device.info)) throw new Error(`${deviceId} isn't a tray that's online`);
       const tray = { deviceId, user: device.info.user };
-      const link = await host.connect(deviceId, options);
+      const link = await tunnels.connect(deviceId, options);
       try {
-        const client = tabProtocol.createClient((await link.open(TAB_LABEL)).connection());
+        const client = tabProtocol.createClient(link.connection);
         client.listen();
         await client.checkVersion();
         return {
@@ -78,31 +80,20 @@ export function trayClient(host: RtcHost<unknown>, { user }: TrayClientOptions):
 
 export type CreateTrayClientOptions = TrayClientOptions & {
   // the provider the trays are on - for SharePoint, graph-app-folder with
-  // the same Entra app and site as theirs
+  // the same Entra app and drive as theirs
   provider: ProviderSettings;
   // an access token for the provider (for Graph, Files.ReadWrite.AppFolder),
   // asked for before every call, and again with retry once one's refused
   getToken: GetToken;
-  // TURN servers to relay through, beside the default STUN - for reaching
-  // trays on other networks, behind NATs or firewalls a direct connection
-  // can't get through
-  iceServers?: IceServer[];
   // something failing that it's waiting out - undefined once it's caught up
   onError?: (reason: string | undefined) => void;
   // something only a person can get past (a refused token): it's stopped
   onStopped?: (reason: string) => void;
 };
 
-// A client in its own RTC host: it watches the trays and connects to them,
-// without being seen itself. stop() ends it, and every connection with it.
-export function createTrayClient({ provider, getToken, user, iceServers = [], onError, onStopped }: CreateTrayClientOptions) {
-  const host = createRtcHost<unknown>(accountSignaling(provider, getToken), {
-    deviceId: crypto.randomUUID(),
-    name: user,
-    publish: false,
-    iceServers: [...DEFAULT_ICE_SERVERS, ...iceServers],
-    onError,
-    onStopped,
-  });
-  return { ...trayClient(host, { user }), stop: () => host.stop() };
+// A client of its own: it watches the trays and connects to them, without
+// being seen itself. stop() ends it.
+export function createTrayClient({ provider, getToken, user, onError, onStopped }: CreateTrayClientOptions) {
+  const tunnels = createTunnelClient<unknown>(accountFiles(provider, getToken), { onError, onStopped });
+  return { ...trayClient(tunnels, { user }), stop: () => tunnels.stop() };
 }

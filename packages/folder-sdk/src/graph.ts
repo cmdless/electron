@@ -1,9 +1,8 @@
 // a small Microsoft Graph client for the App folder on a OneDrive or
-// SharePoint drive - just what signaling needs, on fetch, so node and a
-// browser page use the same one
+// SharePoint drive - just what files need, on fetch, so node and a browser
+// page use the same one
 
-import { fileSignaling } from './providers.js';
-import type { FileChange, SignalFiles, SignalingProvider } from './providers.js';
+import type { FileChange, Files } from './files.js';
 
 // where a sign-in is sent back to: Microsoft's own blank page for native
 // apps, offered as a suggested redirect for the Mobile and desktop platform -
@@ -141,7 +140,7 @@ const RETRY_MS = 10_000;
 
 // an App folder as files: a folder is watched by listing it every few
 // seconds, a file changed when its eTag has
-export function graphFiles(client: GraphAppFolderClient): SignalFiles {
+export function graphFiles(client: GraphAppFolderClient): Files {
   return {
     write: (path, text) => client.upload(path, text),
     read: path => client.download(path),
@@ -185,14 +184,4 @@ export function graphFiles(client: GraphAppFolderClient): SignalFiles {
       };
     },
   };
-}
-
-// signaling through a drive's App folder. getToken is the Graph client's
-// (see createGraphAppFolder); a refused or missing token needs a sign-in -
-// and so does anything else signedOut says does.
-export function graphAppFolderSignaling(getToken: (retry: boolean) => Promise<string>, folder: GraphAppFolder, signedOut?: (error: unknown) => boolean): SignalingProvider {
-  return fileSignaling(graphFiles(createGraphAppFolder(getToken, folder)), error =>
-    (error instanceof GraphError && error.status === 401)
-    || String((error as Error)?.message ?? error).includes('not signed in')
-    || !!signedOut?.(error));
 }

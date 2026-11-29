@@ -4,12 +4,24 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
     "rootDir": "./src",
     "outDir": "./dist",
-    "lib": ["ES2023", "DOM"],
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
     "types": []
   },
-  "include": ["src"],
+  "include": [
+    "src"
+  ],
   "references": [
-    { "path": "../../packages/rpc-sdk" },
-    { "path": "../../packages/rtc-sdk" }
+    {
+      "path": "../../packages/folder-sdk"
+    },
+    {
+      "path": "../../packages/rpc-sdk"
+    },
+    {
+      "path": "../../packages/tunnel-sdk"
+    }
   ]
 }

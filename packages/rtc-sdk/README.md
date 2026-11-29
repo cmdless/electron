@@ -1,11 +1,12 @@
 # @cmdless/rtc-sdk
 
-Devices that find each other and connect over WebRTC, in node or the browser. Each is an **RTC host**: it advertises itself, keeps up with the other devices, answers whoever connects to it, and connects to them. How they reach each other to set that up — their advertisements, and WebRTC's offer and answer for each connection — is carried by a **provider** you choose. Hosts on the same provider see each other.
+Devices that find each other and connect over WebRTC, in node or the browser. Each is an **RTC host**: it advertises itself, keeps up with the other devices, answers whoever connects to it, and connects to them. How they reach each other to set that up — their advertisements, and WebRTC's offer and answer for each connection — is carried by a **provider** you choose — usually files every device reaches, through [`@cmdless/folder-sdk`](../folder-sdk). Hosts on the same provider see each other.
 
 ```ts
-import { createRtcHost, folderSignaling } from '@cmdless/rtc-sdk/node';
+import { folderFiles } from '@cmdless/folder-sdk/node';
+import { createRtcHost, fileSignaling } from '@cmdless/rtc-sdk/node';
 
-const host = createRtcHost(folderSignaling('/Users/me/OneDrive/team'), {
+const host = createRtcHost(fileSignaling(folderFiles('/Users/me/OneDrive/team')), {
   deviceId: 'alice',
   name: 'Alice',
   info: { role: 'reviewer' },                     // anything, for the others to read
@@ -33,30 +34,10 @@ const client = myProtocol.createClient((await link.open('my-protocol')).connecti
 
 ## Providers
 
+- `fileSignaling(files, needsPerson?)` — on any of [folder-sdk](../folder-sdk)'s `Files`: a synced folder, a Dropbox or Graph App folder. For settings an app keeps, `fileSignaling(filesFor(settings, getToken))` (`filesFor` from `@cmdless/folder-sdk/node`, or `accountFiles` in a browser). A failure `needsPerson` says yes to — folder-sdk's `needsSignIn` unless it's given — stops the host (`onStopped`); anything else is waited out.
 - `memorySignaling()` — within one process: hosts that share one see each other, nothing else does. For tests, and hosts side by side.
-- `folderSignaling(path)` (`/node`) — a folder every device can write to, such as one a sync client keeps in step across machines. No account: whoever can write the folder is in the group. Changes are noticed by the OS's file events, so a network share that sends none won't do.
-- `dropboxSignaling(getToken)` — a Dropbox app's own App folder: devices signed in to the same Dropbox account through the same app. `dropboxApp(appKey?, redirectUri?)` is the OAuth app to sign in with — cmdless's own, or yours with one of its registered redirect URIs.
-- `graphAppFolderSignaling(getToken, folder)` — the app's App folder on a OneDrive or SharePoint drive, through Microsoft Graph. `folder` is a `GraphAppFolder`: `{ type: 'personal' }` is the signed-in user's own OneDrive's, so only their devices see each other; `{ type: 'drive', driveId }` (a document library's) or `{ type: 'site', siteId }` (a SharePoint site's default library's) is one everyone with access shares. `graphApp(tenantId, clientId, redirectUri?)` is the Entra app to sign in with: a public client with the Mobile and desktop platform and its suggested redirect `https://login.microsoftonline.com/common/oauth2/nativeclient` (or another you give, such as `http://localhost`) — nothing of yours is hosted, since the sign-in window catches the redirect before it's requested, asking only for `Files.ReadWrite.AppFolder`, whichever drive. Graph has no long poll, so each watched folder is listed every three seconds, and a connection takes a few seconds to set up.
 
-`getToken(retry)` is asked before every call, and again with `retry` when the provider refuses a token, so whatever holds the sign-in can refresh it; rtc-sdk never signs in itself. [`@cmdless/auth`](../../apps/auth)'s broker does, for the daemons.
-
-They all lay it out the same way — `devices/<deviceId>.json`, and `signal/<deviceId>/<sessionId>.offer.json` with its `.answer.json` — through `fileSignaling(files, needsPerson)`, which builds a provider on any store of files. A provider that isn't files implements `SignalingProvider` itself: publish and watch advertisements, answer offers, send one and wait for its answer.
-
-## Provider settings
-
-What an app keeps in its config to say which provider it uses — the same in every app, so they're all configured alike:
-
-```ts
-type ProviderSettings =
-  | { kind: 'dropbox'; appKey?: string; redirectUri?: string }
-  | { kind: 'folder'; path: string }
-  | { kind: 'graph-app-folder'; tenantId: string; clientId: string; folder: GraphAppFolder; redirectUri?: string };
-```
-
-- `parseProvider(args, resolve?)` reads one from a command line (`graph-app-folder <tenant id> <client id> [personal | drive <drive id> | site <site id>] [<redirect URI>]`, and so on), and `providerUsage(command)` is the usage text for it. `providerArgs(settings)` is the other way: the arguments that give those settings.
-- `validProvider`, `providerName` (`OneDrive`, `SharePoint`) and `providerLabel` (`SharePoint (site {siteId})`); each kind's own type is `DropboxProvider`, `FolderProvider` and `GraphAppFolderProvider`.
-- `accountOf(settings)` is the OAuth app its account is signed in to — none for a folder.
-- `signalingFor(settings, getToken)` (`/node`) is the provider itself; `accountSignaling` is the same without folders, for the browser.
+The files are laid out as `devices/<deviceId>.json`, and `signal/<deviceId>/<sessionId>.offer.json` with its `.answer.json`. A provider that isn't files implements `SignalingProvider` itself: publish and watch advertisements, answer offers, send one and wait for its answer.
 
 ## Connections
 

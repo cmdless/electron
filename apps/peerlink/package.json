@@ -29,6 +29,7 @@
     "@cmdless/auth": "*",
     "@cmdless/auth-sdk": "*",
     "@cmdless/core": "*",
+    "@cmdless/folder-sdk": "*",
     "@cmdless/peerlink-sdk": "*",
     "@cmdless/rpc-sdk": "*",
     "@cmdless/rtc-sdk": "*",

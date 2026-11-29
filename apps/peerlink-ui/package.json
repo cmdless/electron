@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@cmdless/auth-sdk": "*",
+    "@cmdless/folder-sdk": "*",
     "@cmdless/hangar-sdk": "*",
     "@cmdless/peerlink-sdk": "*",
     "@cmdless/rtc-sdk": "*",

@@ -11,14 +11,14 @@ gh-approvals-tab set provider none | <provider>...
 Run with nothing, it's the tray. Its settings are kept in `config.json`, each set once with `set`. While the tray runs, a `set` that would change anything is refused, since the tray would write over it; one that changes nothing succeeds:
 
 - `set user` — the GitHub account it approves as. It can be chosen from the tray instead (below). [gh](https://cli.github.com/) has to be signed in as it.
-- `set provider` — where tabs find it: `graph-app-folder <tenant id> <client id> drive <drive id>` for a SharePoint library's App folder (by its drive id: through `site <site id>`, Graph refuses the App folder scope), or any other [RTC provider](../../packages/rtc-sdk#provider-settings). The tabs use the same provider: for Graph, the same Entra app and drive, since an App folder is the app's own.
+- `set provider` — where tabs find it: `graph-app-folder <tenant id> <client id> drive <drive id>` for a SharePoint library's App folder (by its drive id: through `site <site id>`, Graph refuses the App folder scope), or any other [folder-sdk provider](../../packages/folder-sdk#provider-settings). The tabs use the same provider: for Graph, the same Entra app and drive, since an App folder is the app's own.
 
 ## The tray
 
 - **Login to GitHub ›** / **Logged in as {user} ›** — with **Switch Account ›**: every account gh is signed in to, then **Login As…** for any login. Signing in is gh's own one-time code; choosing someone else restarts the tray as them. Under **Logged in as**: **Log Viewer…**, **Add Shortcut** (a launch in the [launch tray](../launch-tray) that sets this provider, then starts the tray) and **Logout of {provider}**.
 - **Login to {provider}…** — the provider's account, through the [auth broker](../auth).
 
-Once both are signed in, it's online: tabs see it, and its icon says so. It only answers — it connects to no one, and keeps no state of what's waiting on you.
+Once both are signed in, it opens a [Cloudflare quick tunnel](../../packages/tunnel-sdk) and advertises it, with a token, in the provider's `tunnels/` folder: tabs see it, and its icon says so. A tab connects through the tunnel with the token, over plain HTTPS, so it reaches the tray from any network. A new tunnel, after cloudflared restarts, has a new address and token. The tray only answers — it keeps no state of what's waiting on you.
 
 ## What tabs ask
 

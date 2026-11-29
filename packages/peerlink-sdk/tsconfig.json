@@ -20,6 +20,9 @@
     },
     {
       "path": "../../packages/rtc-sdk"
+    },
+    {
+      "path": "../../packages/folder-sdk"
     }
   ]
 }

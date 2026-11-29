@@ -18,8 +18,10 @@ import { connect, serve, trayProtocol, userOf } from './peers.js';
 import type { SentItem, Tray, TrayInfo } from './peers.js';
 import { memory, pointer, prefixOps } from '@cmdless/rpc-sdk';
 import type { Operation } from '@cmdless/rpc-sdk';
-import { accountOf, createRtcHost, parseProvider, providerLabel, providerName, providerUsage, signalingFor } from '@cmdless/rtc-sdk/node';
-import type { ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/node';
+import { accountOf, filesFor, parseProvider, providerLabel, providerName, providerUsage } from '@cmdless/folder-sdk/node';
+import type { ProviderSettings } from '@cmdless/folder-sdk/node';
+import { createRtcHost, fileSignaling } from '@cmdless/rtc-sdk/node';
+import type { RtcHost } from '@cmdless/rtc-sdk/node';
 import { ensureAuth, providerKey } from '@cmdless/auth-sdk/node';
 import type { ProviderStatus } from '@cmdless/auth-sdk/node';
 import { createLog, logFile } from './log.js';
@@ -272,10 +274,10 @@ const account = provider && accountOf(provider);
 const auth = account && await ensureAuth(fileURLToPath(import.meta.resolve('@cmdless/auth/daemon')));
 // the broker's sign-in to it, as last heard
 let accountStatus: ProviderStatus['status'] = 'signed-out';
-const signaling = provider && signalingFor(provider, async () => {
+const signaling = provider && fileSignaling(filesFor(provider, async () => {
   if (!auth || !account) throw new Error('not signed in');
   return (await auth.request.getToken({ provider: account, interactive: false })).accessToken;
-});
+}));
 
 // Check Now, with GitHub's rate limit beside it: what's left this hour of
 // how much, and what the last refresh cost of how many requests it made

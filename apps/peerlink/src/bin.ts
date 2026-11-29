@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { connectOrStart, nothingAnswers } from '@cmdless/core/node';
 import { connectPeerlink } from '@cmdless/peerlink-sdk/node';
-import { accountOf, parseProvider, providerLabel, providerUsage } from '@cmdless/rtc-sdk';
+import { accountOf, parseProvider, providerLabel, providerUsage } from '@cmdless/folder-sdk';
 import type { SettingsState, SettingsUpdate } from '@cmdless/peerlink-sdk';
 import { ensureAuth } from '@cmdless/auth-sdk/node';
 import { defaultSettings, settingsPath, validSettings } from './settings.js';
