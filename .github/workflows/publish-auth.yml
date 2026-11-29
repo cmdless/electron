@@ -1,0 +1,30 @@
+name: Publish auth
+
+on:
+  push:
+    tags:
+      - "auth/v*"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # Required for OIDC
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false # never use caching in release builds
+      - run: npm ci
+      - run: npm run build --if-present
+      - run: cp LICENSE apps/auth/LICENSE
+      - run: node .github/scripts/verify-pack.mjs apps/auth/package.json
+      - run: node .github/scripts/pin-workspace-deps.mjs apps/auth/package.json
+      - run: npm pack --dry-run --workspace=@cmdless/auth
+      - run: npm publish --workspace=@cmdless/auth # Or: npm stage publish

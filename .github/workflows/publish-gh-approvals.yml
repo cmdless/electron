@@ -1,0 +1,30 @@
+name: Publish gh-approvals
+
+on:
+  push:
+    tags:
+      - "gh-approvals/v*"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # Required for OIDC
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false # never use caching in release builds
+      - run: npm ci
+      - run: npm run build --if-present
+      - run: cp LICENSE apps/gh-approvals/LICENSE
+      - run: node .github/scripts/verify-pack.mjs apps/gh-approvals/package.json
+      - run: node .github/scripts/pin-workspace-deps.mjs apps/gh-approvals/package.json
+      - run: npm pack --dry-run --workspace=@cmdless/gh-approvals
+      - run: npm publish --workspace=@cmdless/gh-approvals # Or: npm stage publish
