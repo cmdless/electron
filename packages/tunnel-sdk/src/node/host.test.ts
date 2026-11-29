@@ -124,3 +124,73 @@ test('a stopped host takes its tunnel and its advertisement with it', async () =
   await assert.rejects(files.read(tunnelPath('tray')));
   client.stop();
 });
+
+// a raw first message, as a client would send it: whether the host lets it in
+const tryToken = (url: string, token: string) => new Promise<string>((resolve, reject) => {
+  const socket = new WebSocket(url);
+  socket.onopen = () => socket.send(JSON.stringify({ token }));
+  socket.onmessage = event => { resolve(String(event.data)); socket.close(); };
+  socket.onerror = () => reject(new Error('no connection'));
+});
+
+// the token in the file once it's not any of these
+async function nextToken(files: Files, ...seen: string[]) {
+  for (; ;) {
+    const { token } = await advertised(files, 'tray').catch(() => ({ token: undefined }));
+    if (token && !seen.includes(token)) return token;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+}
+
+test('the token is new every heartbeat, and the one before it still gets in', { timeout: 20_000 }, async () => {
+  const files = memoryFiles();
+  const host = createTunnelHost({ files, deviceId: 'tray', name: 'Pat', heartbeatSeconds: 0.3, tunnel: fakeTunnels().tunnel, accept: () => { } });
+  try {
+    const first = await nextToken(files);
+    const url = (await advertised(files, 'tray')).url!;
+    const second = await nextToken(files, first);
+    // read just before it changed: still good
+    assert.equal(await tryToken(url, first), 'accepted');
+    assert.equal(await tryToken(url, second), 'accepted');
+    const third = await nextToken(files, first, second);
+    assert.equal(await tryToken(url, first), 'refused');
+    assert.equal(await tryToken(url, second), 'accepted');
+    assert.equal(await tryToken(url, third), 'accepted');
+  } finally {
+    await host.stop();
+  }
+});
+
+test('a token whose write seemed to fail still gets in until one after it is written', { timeout: 20_000 }, async () => {
+  const memory = memoryFiles();
+  // writes that land, then say they failed - as a lost response would
+  let failing = false;
+  const files: Files = {
+    ...memory,
+    async write(path, text) {
+      await memory.write(path, text);
+      if (failing) throw new Error('Microsoft Graph 503: busy');
+    },
+  };
+  const errors: (string | undefined)[] = [];
+  const host = createTunnelHost({ files, deviceId: 'tray', name: 'Pat', heartbeatSeconds: 0.3, tunnel: fakeTunnels().tunnel, accept: () => { }, onError: reason => errors.push(reason) });
+  try {
+    const first = await nextToken(memory);
+    const url = (await advertised(memory, 'tray')).url!;
+    failing = true;
+    const failed = await nextToken(memory, first);
+    const failedToo = await nextToken(memory, first, failed);
+    assert.ok(errors.includes('Microsoft Graph 503: busy'));
+    // the file says failedToo; first was the last that surely landed
+    for (const token of [first, failed, failedToo]) assert.equal(await tryToken(url, token), 'accepted');
+
+    failing = false;
+    const landed = await nextToken(memory, first, failed, failedToo);
+    const after = await nextToken(memory, first, failed, failedToo, landed);
+    assert.equal(await tryToken(url, failedToo), 'refused');
+    assert.equal(await tryToken(url, landed), 'accepted');
+    assert.equal(await tryToken(url, after), 'accepted');
+  } finally {
+    await host.stop();
+  }
+});

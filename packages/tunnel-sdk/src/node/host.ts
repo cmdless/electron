@@ -53,6 +53,8 @@ const KEEPALIVE_MS = 30_000;
 // the most, each time one fails before it's up
 const RESTART_MS = 5_000;
 const MOST_RESTART_MS = 300_000;
+// the most tokens kept while writes are failing
+const MOST_TOKENS = 10;
 // the biggest message a connection may send
 const MOST_PAYLOAD = 4 * 1024 * 1024;
 
@@ -61,17 +63,22 @@ const digest = (text: string) => createHash('sha256').update(text).digest();
 
 // A host others reach through a tunnel: a WebSocket server on this machine
 // only, a tunnel to it kept up, and its address and a token advertised in
-// the files. Each new tunnel has a new address and a new token; a
-// connection has to send the token first, and anything else is closed.
+// the files. The token's new every heartbeat, and the one before it still
+// gets in; each new tunnel has a new address. A connection has to send a
+// token first, and anything else is closed.
 export function createTunnelHost<Info>(options: TunnelHostOptions<Info>): TunnelHost {
   const { files, deviceId } = options;
   const needsPerson = options.needsPerson ?? needsSignIn;
   const heartbeatSeconds = options.heartbeatSeconds ?? DEFAULT_HEARTBEAT_SECONDS;
   const startTunnel = options.tunnel ?? quickTunnel;
   let running = true;
-  // the tunnel that's up, and the token for it
-  let current: { url: string; token: string } | undefined;
+  // the tunnel that's up, and its address
   let tunnel: TunnelProcess | undefined;
+  let url: string | undefined;
+  // the tokens that get in: the one written last, the one before it (a
+  // client may have just read it), and any written since whose write
+  // failed - it may have landed anyway
+  let tokens: string[] = [];
   let restart: ReturnType<typeof setTimeout> | undefined;
   let restartMs = RESTART_MS;
 
@@ -85,28 +92,40 @@ export function createTunnelHost<Info>(options: TunnelHostOptions<Info>): Tunnel
     options.onError?.(reasonOf(error));
   };
 
-  // presence: one write at a time, always of this host as it is then
-  const advertisement = (): TunnelAdvertisement<Info> => ({
+  // presence: one write at a time, always of this host as it is then -
+  // with a token while its tunnel's up
+  const advertisement = (token?: string): TunnelAdvertisement<Info> => ({
     version: 1,
     deviceId,
     name: options.name,
     updatedAt: new Date().toISOString(),
     heartbeatSeconds,
-    online: !!current,
-    ...current,
+    online: !!(url && token),
+    ...url && token && { url, token },
     info: options.info as Info,
   });
   let publishing: Promise<void> = Promise.resolve();
-  const publish = () => {
-    publishing = publishing.catch(() => { }).then(() => running ? files.write(tunnelPath(deviceId), JSON.stringify(advertisement(), null, 2)) : undefined);
+  const publish = (token?: string) => {
+    publishing = publishing.catch(() => { }).then(() => running ? files.write(tunnelPath(deviceId), JSON.stringify(advertisement(token), null, 2)) : undefined);
     return publishing;
   };
-  const heartbeat = setInterval(() => { publish().catch(failed); }, heartbeatSeconds * 1000);
+  // a new token, written - every heartbeat while the tunnel's up, so a
+  // token's good for one or two of them. Once it's written, any older than
+  // the one before it are done.
+  const rotate = () => {
+    const token = randomBytes(32).toString('base64url');
+    tokens = [...tokens, token].slice(-MOST_TOKENS);
+    return publish(token).then(() => { tokens = tokens.slice(Math.max(0, tokens.indexOf(token) - 1)); });
+  };
+  const heartbeat = setInterval(() => { (url ? rotate() : publish()).catch(failed); }, heartbeatSeconds * 1000);
 
-  // the token, checked without saying how much of it was right
+  // the token, checked against each that gets in - without saying how
+  // much of it was right
   const rightToken = (hello: unknown) => {
     const token = (hello as Hello)?.token;
-    return !!current && typeof token === 'string' && timingSafeEqual(digest(token), digest(current.token));
+    if (typeof token !== 'string') return false;
+    const given = digest(token);
+    return tokens.map(each => timingSafeEqual(given, digest(each))).includes(true);
   };
 
   // anything that isn't a WebSocket gets nothing: the address is public,
@@ -147,24 +166,26 @@ export function createTunnelHost<Info>(options: TunnelHostOptions<Info>): Tunnel
       if (!running) return opened.stop();
       opened.onExit(reason => {
         if (tunnel !== opened || !running) return;
-        tunnel = current = undefined;
+        tunnel = url = undefined;
+        tokens = [];
         options.onError?.(`the tunnel went down: ${reason}`);
         publish().catch(failed);
         again(localUrl);
       });
-      const url = await opened.ready;
+      const address = await opened.ready;
       if (tunnel !== opened || !running) return;
-      current = { url: url.replace(/^http/, 'ws'), token: randomBytes(32).toString('base64url') };
+      url = address.replace(/^http/, 'ws');
       restartMs = RESTART_MS;
     } catch (error) {
       // one that went down by itself has said so, and is coming back already
       if (!running || tunnel !== opened) return;
       opened?.stop();
-      tunnel = current = undefined;
+      tunnel = url = undefined;
+      tokens = [];
       options.onError?.(`the tunnel didn't come up: ${reasonOf(error)}`);
       return again(localUrl);
     }
-    publish().then(() => options.onError?.(undefined), failed);
+    rotate().then(() => options.onError?.(undefined), failed);
   }
   const again = (localUrl: string) => {
     clearTimeout(restart);
@@ -187,7 +208,8 @@ export function createTunnelHost<Info>(options: TunnelHostOptions<Info>): Tunnel
     clearInterval(keepAlive);
     clearTimeout(restart);
     tunnel?.stop();
-    tunnel = current = undefined;
+    tunnel = url = undefined;
+    tokens = [];
     for (const socket of sockets) socket.terminate();
     wss.close();
     server.close();
@@ -197,7 +219,7 @@ export function createTunnelHost<Info>(options: TunnelHostOptions<Info>): Tunnel
 
   return {
     deviceId,
-    get url() { return current?.url; },
+    get url() { return url; },
     stop,
   };
 }
