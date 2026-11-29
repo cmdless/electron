@@ -18,7 +18,7 @@ Run with nothing, it's the tray. Its settings are kept in `config.json`, each se
 - **Login to GitHub ›** / **Logged in as {user} ›** — with **Switch Account ›**: every account gh is signed in to, then **Login As…** for any login. Signing in is gh's own one-time code; choosing someone else restarts the tray as them. Under **Logged in as**: **Log Viewer…**, **Add Shortcut** (a launch in the [launch tray](../launch-tray) that sets this provider, then starts the tray) and **Logout of {provider}**.
 - **Login to {provider}…** — the provider's account, through the [auth broker](../auth).
 
-Once both are signed in, it opens a [Cloudflare quick tunnel](../../packages/tunnel-sdk) and advertises it, with a token, in the provider's `tunnels/` folder: tabs see it, and its icon says so. A tab connects through the tunnel with the token, over plain HTTPS, so it reaches the tray from any network. A new tunnel, after cloudflared restarts, has a new address and token. The tray only answers — it keeps no state of what's waiting on you.
+Once both are signed in, it opens a [Cloudflare quick tunnel](../../packages/tunnel-sdk) and advertises it, with a token, in the provider's `tunnels/` folder: tabs see it, and its icon says so. A tab connects through the tunnel with the token, over plain HTTPS, so it reaches the tray from any network. The token changes every heartbeat (the one before still gets in), and a new tunnel, after cloudflared restarts, has a new address. The tray only answers — it keeps no state of what's waiting on you.
 
 ## What tabs ask
 

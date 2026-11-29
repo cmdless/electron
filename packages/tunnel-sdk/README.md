@@ -28,9 +28,10 @@ const rpc = myProtocol.createClient(link.connection);
 `createTunnelHost({ files, deviceId, name, info, accept })` (`/node`):
 
 - Its server listens on `127.0.0.1`, on a port of its own. The tunnel is the only way in.
-- Its tunnel is a quick tunnel: a random `trycloudflare.com` address, no Cloudflare account. If cloudflared goes away, the host opens another a few seconds later (backing off up to five minutes while that keeps failing), and every new tunnel has a new address **and a new token**. Connections already made stay. cloudflared is fetched from Cloudflare's releases the first time, if its package's install didn't run.
-- It writes `tunnels/<deviceId>.json` — its name, `info`, the tunnel's `wss://` address and its token while it's up — every `heartbeatSeconds` (60). A host that misses three shows offline, and one that stops removes its file.
-- `accept` gets each connection whose first message carried the token. Anything else is refused and closed: a quick tunnel's address is public, and scanners find new ones within minutes. Plain HTTP gets a 404.
+- Its tunnel is a quick tunnel: a random `trycloudflare.com` address, no Cloudflare account. If cloudflared goes away, the host opens another a few seconds later (backing off up to five minutes while that keeps failing), with a new address. Connections already made stay. cloudflared is fetched from Cloudflare's releases the first time, if its package's install didn't run.
+- It writes `tunnels/<deviceId>.json` — its name, `info`, the tunnel's `wss://` address and a token while it's up — every `heartbeatSeconds` (60). A host that misses three shows offline, and one that stops removes its file.
+- **Every write has a new token**, and the one before it still gets in, for a client that read the file just before it changed; so a token's good for one or two heartbeats. A token whose write failed still gets in until one after it is written, since the write may have landed anyway. A new tunnel starts with none of the old ones.
+- `accept` gets each connection whose first message carried a token that gets in. Anything else is refused and closed: a quick tunnel's address is public, and scanners find new ones within minutes. Plain HTTP gets a 404.
 - Open connections are pinged every 30 seconds, since Cloudflare closes a WebSocket that's quiet for 100.
 - `onError` hears what it's waiting out (`undefined` once it's caught up); `onStopped`, a failure only a person can get past — the files' sign-in refused — after which it has stopped. `stop()` ends the tunnel, every connection, and its file.
 
@@ -42,7 +43,7 @@ The `tunnel` option replaces the quick tunnel with anything that gives a public 
 
 ## Trust
 
-Whoever can read the files can connect to every host in them; the token only keeps out whoever finds an address some other way. That's the same trust as rtc-sdk's, where whoever can write the files can connect.
+Whoever can read the files can connect to every host in them; the token keeps out whoever finds an address some other way, and since it changes every heartbeat, one copied out of the files — or kept by someone who can't read them any more — is no good a couple of minutes later. That's the same trust as rtc-sdk's, where whoever can write the files can connect.
 
 ## Quick tunnels
 

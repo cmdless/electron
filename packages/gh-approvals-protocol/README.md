@@ -28,5 +28,5 @@ const choices = await tray.choices(url);             // { environment?: [...], a
 await tray.submit(url, { environment: 'prod', action: 'approve' });
 ```
 
-`createTrayClient` watches the trays without being seen. Each tray is reached through its own Cloudflare quick tunnel, over plain outbound HTTPS, so nothing else is needed to reach one on another network. A tray's tunnel — its address and token — is new whenever it restarts, so a connection that closes is made again with `connect`. `trayClient(tunnels, { user })` does the same over a tunnel client of your own; `stop()` ends a client.
+`createTrayClient` watches the trays without being seen. Each tray is reached through its own Cloudflare quick tunnel, over plain outbound HTTPS, so nothing else is needed to reach one on another network. A tray's token changes every minute and its address whenever its tunnel restarts; `connect` reads both afresh each time, so a connection that closes is just made again with `connect`. `trayClient(tunnels, { user })` does the same over a tunnel client of your own; `stop()` ends a client.
 
