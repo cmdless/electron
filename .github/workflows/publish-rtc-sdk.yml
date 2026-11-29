@@ -1,0 +1,30 @@
+name: Publish rtc-sdk
+
+on:
+  push:
+    tags:
+      - "rtc-sdk/v*"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # Required for OIDC
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false # never use caching in release builds
+      - run: npm ci
+      - run: npm run build --if-present
+      - run: cp LICENSE packages/rtc-sdk/LICENSE
+      - run: node .github/scripts/verify-pack.mjs packages/rtc-sdk/package.json
+      - run: node .github/scripts/pin-workspace-deps.mjs packages/rtc-sdk/package.json --range
+      - run: npm pack --dry-run --workspace=@cmdless/rtc-sdk
+      - run: npm publish --workspace=@cmdless/rtc-sdk # Or: npm stage publish
