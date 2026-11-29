@@ -1,4 +1,4 @@
-// For tabs: the trays on a provider, and asking one of them about a pull
+// For tabs (as @cmdless/gh-approvals/browser): the trays on a provider, and asking one of them about a pull
 // request or a run. Over tunnel-sdk's client - which finds each tray's
 // tunnel through the provider's files and connects to it - and tabProtocol,
 // on each connection.
@@ -7,11 +7,11 @@ import { accountFiles } from '@cmdless/folder-sdk';
 import type { GetToken, ProviderSettings } from '@cmdless/folder-sdk';
 import { createTunnelClient } from '@cmdless/tunnel-sdk';
 import type { TunnelClient, TunnelDevice } from '@cmdless/tunnel-sdk';
-import { isTrayInfo, tabProtocol } from '../index.js';
-import type { Choices, Chosen, TrayInfo } from '../index.js';
+import { isTrayInfo, tabProtocol } from './index.js';
+import type { Choices, Chosen, TrayInfo } from './index.js';
 
-export { isTrayInfo, tabProtocol, TRAY_APP } from '../index.js';
-export type { Choices, Chosen, Target, TrayInfo } from '../index.js';
+export { isTrayInfo, tabProtocol, TRAY_APP } from './index.js';
+export type { Choices, Chosen, Target, TrayInfo } from './index.js';
 
 // a tray that's online: its device, and whose it is
 export type Tray = { deviceId: string; user: string };

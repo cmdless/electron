@@ -4,10 +4,10 @@ import { defineProtocol } from '@cmdless/rpc-sdk';
 // with a pull request or a run's deployments, shows the choices it gets back
 // as dropdowns, and sends what was chosen - which the tray does with its
 // person's GitHub account. It needs nothing but rpc-sdk, so a tab can import
-// it.
+// it (as @cmdless/gh-approvals).
 
 // how a tray says it's one, in its advertisement: whose it is
-export const TRAY_APP = 'gh-approvals-tab';
+export const TRAY_APP = 'gh-approvals';
 export type TrayInfo = { app: typeof TRAY_APP; user: string };
 export const isTrayInfo = (info: unknown): info is TrayInfo =>
   !!info && typeof info === 'object' && (info as TrayInfo).app === TRAY_APP && typeof (info as TrayInfo).user === 'string';
@@ -25,7 +25,7 @@ export type Target = { user: string; url: string };
 
 export const tabProtocol = defineProtocol(({ side, request }) => ({
   // bump only for a change that breaks clients - adding things doesn't
-  name: 'gh-approvals-tab',
+  name: 'gh-approvals',
   version: 1,
   clientToServer: side({
     requests: {

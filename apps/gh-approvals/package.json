@@ -1,6 +1,6 @@
 {
   "name": "@cmdless/gh-approvals",
-  "description": "GitHub approvals, from the tray.",
+  "description": "GitHub approvals for Teams tabs: the tray they reach to get things approved as you, and the client they reach it with.",
   "version": "0.0.1",
   "license": "MIT",
   "type": "module",
@@ -15,36 +15,49 @@
   "bin": {
     "gh-approvals": "./out/node/bin.js"
   },
+  "exports": {
+    "./browser": {
+      "types": "./out/protocol/browser.d.ts",
+      "import": "./out/protocol/browser.js"
+    },
+    ".": {
+      "types": "./out/protocol/index.d.ts",
+      "import": "./out/protocol/index.js"
+    }
+  },
   "files": [
     "out/",
     "dist/",
-    "assets/"
+    "assets/",
+    "LICENSE",
+    "README.md"
   ],
   "scripts": {
     "dev": "vite",
     "prebuild": "rimraf out dist node_modules/.tmp",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node ../../scripts/run-tests.mjs"
   },
   "dependencies": {
     "@cmdless/auth": "*",
     "@cmdless/auth-sdk": "*",
     "@cmdless/folder-sdk": "*",
     "@cmdless/rpc-sdk": "*",
-    "@cmdless/rtc-sdk": "*",
-    "@cmdless/ui-sdk": "*",
-    "@mantine/core": "9.7.3",
-    "@mantine/hooks": "9.7.3",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "@cmdless/tunnel-sdk": "*",
+    "@cmdless/ui-sdk": "*"
   },
   "devDependencies": {
+    "@mantine/core": "9.7.3",
+    "@mantine/hooks": "9.7.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "vite": "^8.3.0"
   }
 }
