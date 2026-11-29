@@ -40,6 +40,8 @@ export type RtcHostOptions<Info> = {
   name: string;
   // what this device says about itself, for the others to read
   info?: Info;
+  // STUN and TURN servers: answered with, connected with (beside the other
+  // device's), and advertised
   iceServers?: IceServer[];
   // how often the advertisement is rewritten while nothing changes
   heartbeatSeconds?: number;
@@ -230,8 +232,10 @@ export function createHost<Info>(webrtc: WebRtc, provider: SignalingProvider, op
   async function connect(target: string, connectOptions: ConnectOptions = {}): Promise<RtcLink> {
     const { answerTimeoutMs = 60_000, connectTimeoutMs = 20_000 } = connectOptions;
     if (!running) throw new Error('this host has stopped');
-    // the other device's own servers, if it's said
-    const iceServers = devices[target]?.iceServers?.length ? devices[target].iceServers : self.iceServers;
+    // this host's servers and the other device's, each once - a relay
+    // either side can reach is enough
+    const iceServers = [...new Map([...self.iceServers, ...devices[target]?.iceServers ?? []]
+      .map(server => [JSON.stringify(server), server])).values()];
     const peer = track(webrtc.createPeer(iceServers));
     try {
       const sdp = await peer.offer();
