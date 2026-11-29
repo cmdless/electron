@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/gh-approvals-protocol",
   "description": "What gh-approvals-tab trays serve, and the browser client tabs use to reach them.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "MIT",
   "type": "module",
   "author": {

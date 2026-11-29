@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defineProtocol } from '@cmdless/rpc-sdk';
 import { createRtcHost, memorySignaling } from './index.js';
+import { createHost } from '../host.js';
 import type { Device, RtcHost } from './index.js';
 
 const iceServers: never[] = [];
@@ -107,5 +108,28 @@ test('a host that accepts nothing never answers', async () => {
   } finally {
     await a.stop();
     await b.stop();
+  }
+});
+
+test('a connection uses both sides\' ICE servers, each once', async () => {
+  const provider = memorySignaling();
+  const stun = { urls: 'stun:stun.example.com' };
+  const turn = { urls: 'turn:relay.example.com', username: 'u', credential: 'c' };
+  const target = createRtcHost(provider, { deviceId: 'tray', name: 'Tray', iceServers: [stun] });
+  // a WebRTC that only says what it was given, then fails the offer
+  const given: unknown[] = [];
+  const webrtc = {
+    createPeer(servers: unknown) {
+      given.push(servers);
+      return { state: 'new', offer: () => Promise.reject(new Error('no offer here')), close() { }, onState() { } };
+    },
+  } as unknown as Parameters<typeof createHost>[0];
+  const tab = createHost(webrtc, provider, { deviceId: 'tab', name: 'Tab', publish: false, iceServers: [stun, turn] });
+  try {
+    await until(tab, devices => !!devices.tray);
+    await assert.rejects(tab.connect('tray'), /no offer here/);
+    assert.deepEqual(given, [[stun, turn]]);
+  } finally {
+    await Promise.all([tab.stop(), target.stop()]);
   }
 });
