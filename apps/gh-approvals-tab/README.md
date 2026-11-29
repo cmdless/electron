@@ -5,12 +5,14 @@ The tray tabs reach to get things approved. Signed in to GitHub as you and to th
 ```
 gh-approvals-tab
 gh-approvals-tab set user <github login>
+gh-approvals-tab set turn add <turn url> [<username> <credential>] | remove <turn url> | clear
 gh-approvals-tab set provider none | <provider>...
 ```
 
 Run with nothing, it's the tray. Its settings are kept in `config.json`, each set once with `set`. While the tray runs, a `set` that would change anything is refused, since the tray would write over it; one that changes nothing succeeds:
 
 - `set user` — the GitHub account it approves as. It can be chosen from the tray instead (below). [gh](https://cli.github.com/) has to be signed in as it.
+- `set turn` — TURN servers to relay through, for tabs that can't reach the tray directly — on another network, say, behind NATs or a firewall that won't let a direct connection through. `add` one (`turn:` or `turns:`, with its username and credential if it takes them), `remove` one, or `clear` them. The tray advertises them, beside Google's STUN, and a tab connects with what the tray advertises — so only the tray needs them. Anyone who can read the provider's folder can read them too.
 - `set provider` — where tabs find it: `graph-app-folder <tenant id> <client id> site <site id>` for a SharePoint site's App folder, or any other [RTC provider](../../packages/rtc-sdk#provider-settings). The tabs use the same provider: for Graph, the same Entra app and site, since an App folder is the app's own.
 
 ## The tray
