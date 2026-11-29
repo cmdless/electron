@@ -15,21 +15,14 @@
   "bin": {
     "gh-approvals-tab": "./out/node/bin.js"
   },
-  "exports": {
-    "./browser": {
-      "types": "./lib/client/index.d.ts",
-      "import": "./lib/client/index.js"
-    }
-  },
   "files": [
     "out/",
     "dist/",
-    "lib/",
     "assets/"
   ],
   "scripts": {
     "dev": "vite",
-    "prebuild": "rimraf out dist lib node_modules/.tmp",
+    "prebuild": "rimraf out dist node_modules/.tmp",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
@@ -37,6 +30,7 @@
   "dependencies": {
     "@cmdless/auth": "*",
     "@cmdless/auth-sdk": "*",
+    "@cmdless/gh-approvals-protocol": "*",
     "@cmdless/rpc-sdk": "*",
     "@cmdless/rtc-sdk": "*",
     "@cmdless/ui-sdk": "*"

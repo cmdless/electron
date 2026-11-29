@@ -25,8 +25,8 @@ import { createLog, logFile } from './log.js';
 import { firstLine, writeAtomic } from './util.js';
 import { logViewer } from './logViewer.js';
 import { repoSpec, shortcut } from './shortcuts.js';
-import { TAB_LABEL, tabProtocol, TRAY_APP } from '../shared/tabProtocol.js';
-import type { Choices, Chosen, TrayInfo } from '../shared/tabProtocol.js';
+import { TAB_LABEL, tabProtocol, TRAY_APP } from '@cmdless/gh-approvals-protocol';
+import type { Choices, Chosen, TrayInfo } from '@cmdless/gh-approvals-protocol';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; repository?: string | { url?: string } };
 const asset = (name: string) => fileURLToPath(new URL(`../../assets/${name}`, import.meta.url));

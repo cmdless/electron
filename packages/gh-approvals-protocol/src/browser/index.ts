@@ -5,11 +5,11 @@
 
 import { accountSignaling, createRtcHost } from '@cmdless/rtc-sdk/browser';
 import type { ConnectOptions, Device, GetToken, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/browser';
-import { isTrayInfo, TAB_LABEL, tabProtocol } from '../shared/tabProtocol.js';
-import type { Choices, Chosen, TrayInfo } from '../shared/tabProtocol.js';
+import { isTrayInfo, TAB_LABEL, tabProtocol } from '../index.js';
+import type { Choices, Chosen, TrayInfo } from '../index.js';
 
-export { isTrayInfo, TAB_LABEL, tabProtocol, TRAY_APP } from '../shared/tabProtocol.js';
-export type { Choices, Chosen, Target, TrayInfo } from '../shared/tabProtocol.js';
+export { isTrayInfo, TAB_LABEL, tabProtocol, TRAY_APP } from '../index.js';
+export type { Choices, Chosen, Target, TrayInfo } from '../index.js';
 
 // a tray that's online: its device, and whose it is
 export type Tray = { deviceId: string; user: string };

@@ -22,31 +22,7 @@ Once both are signed in, it's online: tabs see it, and its icon says so. It only
 
 ## What tabs ask
 
-`tabProtocol` (in `src/shared/tabProtocol.ts`), on a channel labelled `gh-approvals-tab`. Every request says who's asking — `user`, which nothing vouches for: whoever can write the provider's folder can reach the trays — and the pull request's or run's `url` on GitHub.
-
-- `choices({ user, url })` → `{ choices }`: each dropdown by name, with its options. A pull request is `{ action: ['notify', 'approve'] }`; a run adds `environment`, the environments waiting on your approval. Nothing to be done — merged, closed, a draft, your own, pushed to last by you where the branch won't count that, or a run with nothing waiting on you — is an error saying why.
-- `submit({ user, url, chosen })` — `chosen` is one option from each. It's looked up again first, so a stale choice fails saying why. `notify` shows you a notification (clicking it opens the page); `approve` approves it with your gh account, as "Auto approved on behalf of {user} via gh-approvals", and tells you.
-
-## For tabs
-
-`@cmdless/gh-approvals-tab/browser` wraps it for a page, over [rtc-sdk](../../packages/rtc-sdk)'s browser host:
-
-```ts
-import { createTrayClient } from '@cmdless/gh-approvals-tab/browser';
-
-const client = createTrayClient({
-  user: 'Pat Doe',                                   // who's asking, as the trays are told
-  provider: { kind: 'graph-app-folder', tenantId, clientId, folder: { type: 'site', siteId } },
-  getToken: async retry => graphToken(retry),       // Files.ReadWrite.AppFolder, for that app
-});
-
-client.onTrays(trays => { /* [{ deviceId, user }] - pick a person */ });
-const tray = await client.connect(deviceId);
-const choices = await tray.choices(url);             // { environment?: [...], action: [...] }
-await tray.submit(url, { environment: 'prod', action: 'approve' });
-```
-
-`createTrayClient` watches the trays without being seen. `trayClient(host, { user })` does the same over an RTC host of your own; `stop()` ends a client and its connections.
+[`@cmdless/gh-approvals-protocol`](../../packages/gh-approvals-protocol): `choices({ user, url })` for what can be done with a pull request or a run, then `submit({ user, url, chosen })`. `notify` shows you a notification (clicking it opens the page); `approve` approves it with your gh account, as "Auto approved on behalf of {user} via gh-approvals", and tells you. Each request is looked up on GitHub as you, then and there, so a stale choice fails saying why. Every request goes in the log.
 
 ## In userData
 
