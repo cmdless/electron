@@ -13,8 +13,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { LaunchHost, UIHost } from '@cmdless/ui-sdk/node';
 import type { RemoteWindow, TrayMenuItem, TrayParams } from '@cmdless/ui-sdk/node';
-import { accountOf, createRtcHost, parseProvider, providerLabel, providerName, providerUsage, signalingFor } from '@cmdless/rtc-sdk/node';
-import type { IncomingChannel, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/node';
+import { accountOf, createRtcHost, DEFAULT_ICE_SERVERS, parseProvider, providerLabel, providerName, providerUsage, signalingFor } from '@cmdless/rtc-sdk/node';
+import type { IceServer, IncomingChannel, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/node';
 import { ensureAuth, providerKey } from '@cmdless/auth-sdk/node';
 import type { ProviderStatus } from '@cmdless/auth-sdk/node';
 import { ghAccounts, ghInstalled, GITHUB_LOGIN, isGitHubLogin, startLogin, tokenFor } from './accounts.js';
@@ -45,13 +45,20 @@ const MOST_USER_LENGTH = 100;
 // with set - each refused while the tray runs, since it'd be written over:
 // set user <login>: the GitHub account it runs for
 // set provider ...: what tabs find it through - none, and it's on its own
+// set turn add <url> [<username> <credential>] | remove <url> | clear: relays
+//   for tabs that can't reach it directly - a tab connects through the ones
+//   the tray advertises
 const USAGE = `usage: ${appName}
        ${appName} set user <github login>
+       ${appName} set turn add <turn url> [<username> <credential>] | remove <turn url> | clear
        ${appName} set provider none
 ${providerUsage(`${appName} set`, '       ')}`;
 
 // what a set command changes in the config
-type Setting = { user: string } | { provider: ProviderSettings | null };
+type Setting =
+  | { user: string }
+  | { turn: { add: IceServer } | { remove: string } | 'clear' }
+  | { provider: ProviderSettings | null };
 
 let setting: Setting | undefined;
 try {
@@ -62,6 +69,15 @@ try {
     if (name === 'user') {
       if (rest.length !== 1 || !isGitHubLogin(rest[0].trim())) throw new Error('set user takes a GitHub login');
       setting = { user: rest[0].trim() };
+    } else if (name === 'turn') {
+      const [action, url, ...credentials] = rest;
+      const turnUrl = /^turns?:/.test(url ?? '') ? url : undefined;
+      if (action === 'clear' && url === undefined) setting = { turn: 'clear' };
+      else if (action === 'remove' && turnUrl && !credentials.length) setting = { turn: { remove: turnUrl } };
+      else if (action === 'add' && turnUrl && (credentials.length === 0 || credentials.length === 2)) {
+        const [username, credential] = credentials;
+        setting = { turn: { add: { urls: turnUrl, ...username !== undefined && { username, credential } } } };
+      } else throw new Error('set turn takes add <turn: or turns: url> [<username> <credential>], remove <url> or clear');
     } else if (name === 'provider') {
       setting = { provider: rest[0] === 'none' && rest.length === 1 ? null : parseProvider(rest, to => path.resolve(to)) };
     } else throw new Error(`there's no setting ${name ?? ''}`.trim());
@@ -94,10 +110,13 @@ type Config = {
   user?: string;
   // what tabs find it through - none, and it's on its own
   provider?: ProviderSettings;
+  // TURN servers, for tabs that can't reach it directly
+  turn: IceServer[];
 };
 const configFile = path.join(host.params.userData, 'config.json');
 const config: Config = {
   deviceId: crypto.randomUUID(),
+  turn: [],
   ...JSON.parse(await fs.promises.readFile(configFile, 'utf8').catch(() => '{}')) as Partial<Config>,
 };
 const saveConfig = () => writeAtomic(configFile, `${JSON.stringify(config, null, 2)}\n`);
@@ -107,6 +126,13 @@ function apply(setting: Setting) {
   if ('user' in setting) {
     config.user = setting.user;
     return `running for ${config.user}`;
+  }
+  if ('turn' in setting) {
+    const { turn } = setting;
+    config.turn = turn === 'clear' ? []
+      : 'add' in turn ? [...config.turn.filter(each => each.urls !== turn.add.urls), turn.add]
+        : config.turn.filter(each => each.urls !== turn.remove);
+    return config.turn.length ? `relaying through ${config.turn.map(each => each.urls).join(', ')}` : 'not relaying';
   }
   config.provider = setting.provider ?? undefined;
   return config.provider ? `available through ${providerLabel(config.provider)}` : 'not available to tabs';
@@ -244,6 +270,9 @@ function goOnline() {
       deviceId: config.deviceId,
       name: user,
       info: { app: TRAY_APP, user },
+      // what this tray answers with, and - advertised - what tabs connect
+      // to it with
+      iceServers: [...DEFAULT_ICE_SERVERS, ...config.turn],
       accept: channel => {
         if (channel.label !== TAB_LABEL) return false;
         serve(channel);
