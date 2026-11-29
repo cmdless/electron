@@ -18,8 +18,9 @@ import { createTrayClient } from '@cmdless/gh-approvals-protocol/browser';
 
 const client = createTrayClient({
   user: 'Pat Doe',                                   // who's asking, as the trays are told
-  provider: { kind: 'graph-app-folder', tenantId, clientId, folder: { type: 'site', siteId } },
+  provider: { kind: 'graph-app-folder', tenantId, clientId, folder: { type: 'drive', driveId } },
   getToken: async retry => graphToken(retry),       // Files.ReadWrite.AppFolder, for that app
+  iceServers: [{ urls: 'turns:relay.example.com:443?transport=tcp', username, credential }], // optional TURN
 });
 
 client.onTrays(trays => { /* [{ deviceId, user }] - pick a person */ });
@@ -28,5 +29,5 @@ const choices = await tray.choices(url);             // { environment?: [...], a
 await tray.submit(url, { environment: 'prod', action: 'approve' });
 ```
 
-`createTrayClient` watches the trays without being seen. `trayClient(host, { user })` does the same over an RTC host of your own; `stop()` ends a client and its connections.
+`createTrayClient` watches the trays without being seen. `iceServers` are TURN servers to relay through, beside the default STUN — for trays on another network, behind NATs or a firewall a direct connection can't get through. Only the tab needs them: a connection uses either side's. `trayClient(host, { user })` does the same over an RTC host of your own; `stop()` ends a client and its connections.
 

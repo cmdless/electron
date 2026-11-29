@@ -3,8 +3,8 @@
 // through the provider and connects to them over WebRTC - and tabProtocol,
 // on the channel each connection opens.
 
-import { accountSignaling, createRtcHost } from '@cmdless/rtc-sdk/browser';
-import type { ConnectOptions, Device, GetToken, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/browser';
+import { accountSignaling, createRtcHost, DEFAULT_ICE_SERVERS } from '@cmdless/rtc-sdk/browser';
+import type { ConnectOptions, Device, GetToken, IceServer, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/browser';
 import { isTrayInfo, TAB_LABEL, tabProtocol } from '../index.js';
 import type { Choices, Chosen, TrayInfo } from '../index.js';
 
@@ -83,6 +83,10 @@ export type CreateTrayClientOptions = TrayClientOptions & {
   // an access token for the provider (for Graph, Files.ReadWrite.AppFolder),
   // asked for before every call, and again with retry once one's refused
   getToken: GetToken;
+  // TURN servers to relay through, beside the default STUN - for reaching
+  // trays on other networks, behind NATs or firewalls a direct connection
+  // can't get through
+  iceServers?: IceServer[];
   // something failing that it's waiting out - undefined once it's caught up
   onError?: (reason: string | undefined) => void;
   // something only a person can get past (a refused token): it's stopped
@@ -91,11 +95,12 @@ export type CreateTrayClientOptions = TrayClientOptions & {
 
 // A client in its own RTC host: it watches the trays and connects to them,
 // without being seen itself. stop() ends it, and every connection with it.
-export function createTrayClient({ provider, getToken, user, onError, onStopped }: CreateTrayClientOptions) {
+export function createTrayClient({ provider, getToken, user, iceServers = [], onError, onStopped }: CreateTrayClientOptions) {
   const host = createRtcHost<unknown>(accountSignaling(provider, getToken), {
     deviceId: crypto.randomUUID(),
     name: user,
     publish: false,
+    iceServers: [...DEFAULT_ICE_SERVERS, ...iceServers],
     onError,
     onStopped,
   });
