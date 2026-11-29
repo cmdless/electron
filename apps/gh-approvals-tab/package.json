@@ -15,14 +15,21 @@
   "bin": {
     "gh-approvals-tab": "./out/node/bin.js"
   },
+  "exports": {
+    "./browser": {
+      "types": "./lib/client/index.d.ts",
+      "import": "./lib/client/index.js"
+    }
+  },
   "files": [
     "out/",
     "dist/",
+    "lib/",
     "assets/"
   ],
   "scripts": {
     "dev": "vite",
-    "prebuild": "rimraf out dist node_modules/.tmp",
+    "prebuild": "rimraf out dist lib node_modules/.tmp",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
@@ -32,18 +39,18 @@
     "@cmdless/auth-sdk": "*",
     "@cmdless/rpc-sdk": "*",
     "@cmdless/rtc-sdk": "*",
-    "@cmdless/ui-sdk": "*",
-    "@mantine/core": "9.7.3",
-    "@mantine/hooks": "9.7.3",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "@cmdless/ui-sdk": "*"
   },
   "devDependencies": {
+    "@mantine/core": "9.7.3",
+    "@mantine/hooks": "9.7.3",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "vite": "^8.3.0"
   }
 }

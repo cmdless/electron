@@ -1,63 +1,54 @@
-# @cmdless/gh-approvals
+# @cmdless/gh-approvals-tab
 
-GitHub approvals, from the tray: the pull requests your review is requested on and the deployments waiting on your approval, from your notification inbox — and everyone else's, straight from their trays.
+The tray tabs reach to get things approved. Signed in to GitHub as you and to the provider's account, it's a device on the provider. A tab — a Teams tab, say — finds your tray there, asks it what can be done with a pull request or a workflow run, shows the choices as dropdowns, and sends back what was chosen: **notify** asks you to approve it, **approve** approves it as you.
 
 ```
-gh-approvals
-gh-approvals set user <github login>
-gh-approvals set org add <owner> | remove <owner> | clear
-gh-approvals set provider none | <provider>...
+gh-approvals-tab
+gh-approvals-tab set user <github login>
+gh-approvals-tab set provider none | <provider>...
 ```
 
-Run with nothing, it's the tray. Its settings are kept in `config.json` for every run after, each set once with `set`. While the tray runs, a `set` that would change anything is refused, since the tray would write over it; one that changes nothing succeeds:
+Run with nothing, it's the tray. Its settings are kept in `config.json`, each set once with `set`. While the tray runs, a `set` that would change anything is refused, since the tray would write over it; one that changes nothing succeeds:
 
-- `set user` — the GitHub account it runs for. It can be chosen from the tray instead (below). [gh](https://cli.github.com/) has to be signed in as it (the tray offers to log in); until it is, the tray does nothing else.
-- `set org` — only what's in these owners' repositories: `add` or `remove` one, or `clear` them all. With none, everything.
-- `set provider` — what the trays find each other through: `folder <path>`, `graph-app-folder <tenant id> <client id> [personal | drive <drive id> | site <site id>] [<redirect URI>]` or `dropbox [<app key> [<redirect URI>]]`, configured as every [RTC provider](../../packages/rtc-sdk#provider-settings) is — or `none`, and the tray shows just your own items.
+- `set user` — the GitHub account it approves as. It can be chosen from the tray instead (below). [gh](https://cli.github.com/) has to be signed in as it.
+- `set provider` — where tabs find it: `graph-app-folder <tenant id> <client id> site <site id>` for a SharePoint site's App folder, or any other [RTC provider](../../packages/rtc-sdk#provider-settings). The tabs use the same provider: for Graph, the same Entra app and site, since an App folder is the app's own.
 
-To set it up and start: `gh-approvals set provider folder ~/OneDrive/team && gh-approvals`.
+## The tray
 
-## The account
+- **Login to GitHub ›** / **Logged in as {user} ›** — with **Switch Account ›**: every account gh is signed in to, then **Login As…** for any login. Signing in is gh's own one-time code; choosing someone else restarts the tray as them. Under **Logged in as**: **Log Viewer…**, **Add Shortcut** (a launch in the [launch tray](../launch-tray) that sets this provider, then starts the tray) and **Logout of {provider}**.
+- **Login to {provider}…** — the provider's account, through the [auth broker](../auth).
 
-With no account chosen, or one gh isn't signed in to, the menu starts with **Login to GitHub ›**; once it's signed in, **Logged in as {user} ›**. Both start with **Switch Account ›**: every account gh is signed in to, the chosen one included (greyed out once it's signed in), then **Login As…**, which asks for any login. Choosing an account signs in as it the way gh does — a one-time code to enter on GitHub — unless gh is signed in as it already. Choosing someone else restarts the tray as them, since everything it does is that user's: the new run waits for this one to go, then signs in.
+Once both are signed in, it's online: tabs see it, and its icon says so. It only answers — it connects to no one, and keeps no state of what's waiting on you.
 
-For a team through Microsoft Graph, the App folder is one everyone can reach — a SharePoint site's (`site <site id>`) or a document library's (`drive <drive id>`) — not `personal`, which is each user's own.
+## What tabs ask
 
-## What it checks
+`tabProtocol` (in `src/shared/tabProtocol.ts`), on a channel labelled `gh-approvals-tab`. Every request says who's asking — `user`, which nothing vouches for: whoever can write the provider's folder can reach the trays — and the pull request's or run's `url` on GitHub.
 
-The inbox (`notifications?all=true&is_done=false`) says what there is to look at: review requests and deployment approval requests. Each one's own state says whether it's still waiting — a pull request still open and requested of you (or of your team, and not approved by you since), a run still waiting on an environment you can approve. Done items are only looked at again once their notification moves.
+- `choices({ user, url })` → `{ choices }`: each dropdown by name, with its options. A pull request is `{ action: ['notify', 'approve'] }`; a run adds `environment`, the environments waiting on your approval. Nothing to be done — merged, closed, a draft, your own, pushed to last by you where the branch won't count that, or a run with nothing waiting on you — is an error saying why.
+- `submit({ user, url, chosen })` — `chosen` is one option from each. It's looked up again first, so a stale choice fails saying why. `notify` shows you a notification (clicking it opens the page); `approve` approves it with your gh account, as "Auto approved on behalf of {user} via gh-approvals", and tells you.
 
-Review requests that never reached the inbox — made before you read it this way, or with notifications going elsewhere — come from a search (`is:pr is:open review-requested:@me`, in the `--org` owners if given). The search has a rate limit of its own and may not be free while nothing changes, so it runs only at start and on **Check Now**. What it finds is then looked at every refresh, like anything else waiting, until it isn't.
+## For tabs
 
-Every request is conditional on what GitHub answered last, kept in the user's own `github-cache.json` in userData, so an unchanged answer (304) costs nothing against the rate limit. It polls as often as the inbox asks (`X-Poll-Interval`, usually a minute). **Check Now** shows what's left of the rate limit this hour (the core one — search's own, per minute, isn't it) and what the last refresh cost: `Check Now (4,980 / 5,000, last 1 (16))` is 4,980 of 5,000 left, and 1 of the last refresh's 16 requests counted.
+`@cmdless/gh-approvals-tab/browser` wraps it for a page, over [rtc-sdk](../../packages/rtc-sdk)'s browser host:
 
-**Automatically Mark as Done** (off by default) marks a merged pull request's notification done, and a repository's approval requests once nothing there is waiting on you.
+```ts
+import { createTrayClient } from '@cmdless/gh-approvals-tab/browser';
 
-## The other trays
+const client = createTrayClient({
+  user: 'Pat Doe',                                   // who's asking, as the trays are told
+  provider: { kind: 'graph-app-folder', tenantId, clientId, folder: { type: 'site', siteId } },
+  getToken: async retry => graphToken(retry),       // Files.ReadWrite.AppFolder, for that app
+});
 
-While it's signed in and has a provider, a tray is a device on it — an [RTC host](../../packages/rtc-sdk) — and the trays reach each other over WebRTC, not by host name: on one network by their local addresses, across networks through STUN. The provider only carries their advertisements and the offers and answers that connect them; nothing of anyone's items is written there. Anyone who can write where it signals can reach every running tray; that's the trust.
+client.onTrays(trays => { /* [{ deviceId, user }] - pick a person */ });
+const tray = await client.connect(deviceId);
+const choices = await tray.choices(url);             // { environment?: [...], action: [...] }
+await tray.submit(url, { environment: 'prod', action: 'approve' });
+```
 
-**Approval UI…** in the account menu opens a window on every device the tray knows of: its own, and each tray it's connected to, each with its pull requests and deployments by repository. Each tray's items come over as it changes them, and the window follows them as they do.
+`createTrayClient` watches the trays without being seen. `trayClient(host, { user })` does the same over an RTC host of your own; `stop()` ends a client and its connections.
 
-**Add Shortcut** in the same menu keeps a launch for the tray in the [launch tray](../launch-tray), with two commands to choose from: **npm**, or **GitHub** — this repo through [gx](https://github.com/cmdless/gx), which builds it once per commit. Each sets this tray's team settings, the provider and owners, then starts the tray; never the account, which everyone picks for themselves. The first run of each asks to trust its source — the package, or the repo. A setting that's already what it's set to is fine while the tray runs, so running it again just brings up the tray that's running.
+## In userData
 
-A provider with an account (Microsoft's, Dropbox's) is signed in to through the [auth broker](../../apps/auth), which keeps the sign-in for every run after. Until it is, **Login to OneDrive...** (or SharePoint, or Dropbox) stands where **Users** would; once it is, **Users** takes its place, and **Logout of OneDrive** is at the end of the account menu.
-
-Each tray serves its user's items as a state channel, and connects to every other running tray — once each time that tray runs — to follow theirs: the whole list when it connects, then each change as it's made. Someone is listed under **Users** only while that connection is open, and with what all their trays have, so the same user on two machines is listed once. A tray that quits hangs up on everyone, and one that's gone quiet is marked offline after three missed heartbeats (three minutes). A tray that couldn't be reached isn't tried again until it runs again. Each machine is its own device, with its own id in `config.json`; your own other machines' trays aren't listed, since they have the same items.
-
-How quickly they find each other is how quickly the folder carries a file between machines — straight away on one machine, a few seconds through most sync clients.
-
-**Check Now** — here or in anyone's tray — asks every connected tray to refresh. Refreshes run one at a time, with one more queued at most.
-
-Each item opens with **View in Browser…**. Your own items have **Auto Approve** under it, with your account. Someone else's have:
-
-- **Request Approval** — a notification in each of their trays; clicking it opens the item.
-- **Auto Approve** — one of their trays approves it with *their* account, saying "Auto approved by {them} on behalf of {you}", and tells them it did.
-
-A deployment is approved one environment at a time. A pull request marked `*` was last pushed by whoever it's waiting on, so their approval won't count, and **Auto Approve** is off for it. **Request Refresh** in a user's menu asks just their trays to look again.
-
-## Elsewhere in userData
-
-- `config.json` — this machine's device id, the account and owners, the provider, Automatically Mark as Done, and the last refresh's cost and rate limit.
-- `users/<login>/` — what's kept for each account it's run as, so switching back finds it where it was: `items.json`, your items as of the last refresh, served until the next one, and `github-cache.json`, GitHub's last answers.
-- `log.txt` — what it did; **Log Viewer…** tails it in a window.
+- `config.json` — the settings, and this machine's device id.
+- `log.txt` — what it did, and every request: who asked, about what, and what came of it.

@@ -1,7 +1,7 @@
 // The shortcut: a launch (see @cmdless/ui-sdk's Launch) that starts the tray
-// with this one's team settings - its provider and owners, never its user,
-// whom each person picks for themselves - with a command for each source: npm,
-// or the repo itself through gx, which builds it once per commit. Every set in
+// with this one's team setting - its provider, never its user, whom each
+// person picks for themselves - with a command for each source: npm,
+// or the repo itself through gx, which builds it once per commit. The set in
 // it changes nothing when it's run again, so running it while the tray's up
 // just brings that up.
 
@@ -15,7 +15,6 @@ export type ShortcutSettings = {
   // the repo it's in, as gx takes it - none if the package doesn't say
   repo?: string;
   provider?: ProviderSettings;
-  orgs: string[];
 };
 
 // the repo a package.json's repository names, as gx takes it -
@@ -27,11 +26,10 @@ export function repoSpec(repository: string | { url?: string } | undefined) {
   return github ? `github:${github[1]}/${github[2]}` : url;
 }
 
-export function shortcut({ appName, packageName, repo, provider, orgs }: ShortcutSettings): Launch {
-  // the settings, then the tray, from one source
+export function shortcut({ appName, packageName, repo, provider }: ShortcutSettings): Launch {
+  // the setting, then the tray, from one source
   const from = (source: string): LaunchCommand[] => [
     { source, args: ['set', 'provider', ...provider ? providerArgs(provider) : ['none']] },
-    ...orgs.map(org => ({ source, args: ['set', 'org', 'add', org] })),
     { source, args: [] },
   ];
   return {
