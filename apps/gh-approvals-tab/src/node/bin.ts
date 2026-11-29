@@ -15,8 +15,8 @@ import { LaunchHost, UIHost } from '@cmdless/ui-sdk/node';
 import type { RemoteWindow, TrayMenuItem, TrayParams } from '@cmdless/ui-sdk/node';
 import { accountOf, filesFor, parseProvider, providerLabel, providerName, providerUsage } from '@cmdless/folder-sdk/node';
 import type { ProviderSettings } from '@cmdless/folder-sdk/node';
-import { createRtcHost, fileSignaling } from '@cmdless/rtc-sdk/node';
-import type { IncomingChannel, RtcHost } from '@cmdless/rtc-sdk/node';
+import { createTunnelHost } from '@cmdless/tunnel-sdk/node';
+import type { TunnelConnection, TunnelHost } from '@cmdless/tunnel-sdk/node';
 import { ensureAuth, providerKey } from '@cmdless/auth-sdk/node';
 import type { ProviderStatus } from '@cmdless/auth-sdk/node';
 import { ghAccounts, ghInstalled, GITHUB_LOGIN, isGitHubLogin, startLogin, tokenFor } from './accounts.js';
@@ -27,7 +27,7 @@ import { createLog, logFile } from './log.js';
 import { firstLine, writeAtomic } from './util.js';
 import { logViewer } from './logViewer.js';
 import { repoSpec, shortcut } from './shortcuts.js';
-import { TAB_LABEL, tabProtocol, TRAY_APP } from '@cmdless/gh-approvals-protocol';
+import { tabProtocol, TRAY_APP } from '@cmdless/gh-approvals-protocol';
 import type { Choices, Chosen, TrayInfo } from '@cmdless/gh-approvals-protocol';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; repository?: string | { url?: string } };
@@ -156,9 +156,9 @@ let signingIn = false;
 // the accounts gh is signed in to, as of the last check
 let accounts: string[] = [];
 
-// the tray as a device on the provider - only while gh is signed in as this
-// user, and the provider's account (if it has one) is too
-let rtc: RtcHost<TrayInfo> | undefined;
+// the tray's tunnel, advertised on the provider - only while gh is signed in
+// as this user, and the provider's account (if it has one) is too
+let tunnel: TunnelHost | undefined;
 const provider = config.provider;
 // the provider's account, signed in to through the auth broker - which
 // keeps the sign-in for every run after, and for anything else using it
@@ -166,10 +166,10 @@ const account = provider && accountOf(provider);
 const auth = account && await ensureAuth(fileURLToPath(import.meta.resolve('@cmdless/auth/daemon')));
 // the broker's sign-in to it, as last heard
 let accountStatus: ProviderStatus['status'] = 'signed-out';
-const signaling = provider && fileSignaling(filesFor(provider, async () => {
+const files = provider && filesFor(provider, async () => {
   if (!auth || !account) throw new Error('not signed in');
   return (await auth.request.getToken({ provider: account, interactive: false })).accessToken;
-}));
+});
 
 // every github.com account gh has, and this one's user if gh hasn't it -
 // choosing one signs in as it, switching to it first if it's someone else;
@@ -232,25 +232,29 @@ function render() {
     : !user ? { icon: icons.off, tooltip: 'Choose a GitHub account' }
       : !signedIn ? { icon: icons.off, tooltip: `Log in to GitHub as ${user}` }
         : !provider ? { icon: icons.off, tooltip: `No provider set - see ${appName} set provider` }
-          : !rtc ? { icon: icons.off, tooltip: `Log in to ${providerName(provider)} to be available to tabs` }
-            : { icon: icons.on, tooltip: `Available to tabs as ${user}, through ${providerLabel(provider)}` };
+          : !tunnel ? { icon: icons.off, tooltip: `Log in to ${providerName(provider)} to be available to tabs` }
+            : !tunnel.url ? { icon: icons.starting, tooltip: 'Opening a tunnel for tabs…' }
+              : { icon: icons.on, tooltip: `Available to tabs as ${user}, through ${providerLabel(provider)}` };
   return tray.update({ ...status, menu: menu() }).catch(() => { });
 }
 
-// signed in as this user, with a provider: the tray is a device there, and
-// answers the tabs that connect to it
+// signed in as this user, with a provider: the tray opens a tunnel,
+// advertises it there, and answers the tabs that connect through it
 function goOnline() {
-  if (rtc || !signaling || (account && accountStatus !== 'signed-in')) return;
+  if (tunnel || !files || (account && accountStatus !== 'signed-in')) return;
   try {
-    rtc = createRtcHost<TrayInfo>(signaling, {
+    tunnel = createTunnelHost<TrayInfo>({
+      files,
       deviceId: config.deviceId,
       name: user,
       info: { app: TRAY_APP, user },
-      accept: channel => {
-        if (channel.label !== TAB_LABEL) return false;
-        serve(channel);
+      accept: serve,
+      // a tunnel coming and going, or the provider failing for a while;
+      // undefined once it's advertised again
+      onError: reason => {
+        log(reason ? `through ${providerLabel(provider!)}: ${reason}` : 'available to tabs');
+        void render();
       },
-      onError: reason => { if (reason) log(`through ${providerLabel(provider!)}: ${reason}`); },
       // the account's sign-in refused: it's stopped itself, and waits for one
       onStopped: reason => {
         log(`stopped being available: ${reason}`);
@@ -261,25 +265,25 @@ function goOnline() {
     log(`couldn't become available: ${firstLine(error)}`);
     return;
   }
-  log(`available through ${providerLabel(provider!)}`);
+  log(`opening a tunnel, to advertise through ${providerLabel(provider!)}`);
 }
 
-// not signed in (or leaving): any tab connected drops it, and it's marked
-// offline
+// not signed in (or leaving): any tab connected drops it, and its tunnel
+// and advertisement go
 async function goOffline() {
-  if (!rtc) return;
-  const stopping = rtc;
-  rtc = undefined;
+  if (!tunnel) return;
+  const stopping = tunnel;
+  tunnel = undefined;
   await stopping.stop();
   log('stopped being available');
 }
 
-// one tab's channel: what it asks is from whoever it says
-function serve(channel: IncomingChannel) {
+// one tab's connection: what it asks is from whoever it says
+function serve(connection: TunnelConnection) {
   tabProtocol.accept(server => {
     server.onRequest.choices(({ user: from, url }) => choicesFor(requester(from), url));
     server.onRequest.submit(({ user: from, url, chosen }) => submit(requester(from), url, chosen));
-  })(channel.connection()).listen();
+  })(connection).listen();
 }
 
 // who a tab says is asking
