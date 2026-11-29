@@ -54,7 +54,7 @@ async function get<T>(token: string, path: string): Promise<T> {
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
-      'User-Agent': 'gh-approvals-tab',
+      'User-Agent': 'gh-approvals',
       'X-GitHub-Api-Version': '2022-11-28',
     },
   });

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { memoryFiles } from '@cmdless/folder-sdk';
 import { createTunnelClient, createTunnelHost } from '@cmdless/tunnel-sdk/node';
 import type { TunnelProcess } from '@cmdless/tunnel-sdk/node';
-import { tabProtocol, TRAY_APP, trayClient } from './browser/index.js';
-import type { Choices, Chosen, Tray } from './browser/index.js';
+import { tabProtocol, TRAY_APP, trayClient } from './browser.js';
+import type { Choices, Chosen, Tray } from './browser.js';
 
 // a tunnel that's the local server itself - what's past it is Cloudflare's
 const tunnel = async (localUrl: string): Promise<TunnelProcess> => ({ ready: Promise.resolve(localUrl), onExit: () => { }, stop: () => { } });
