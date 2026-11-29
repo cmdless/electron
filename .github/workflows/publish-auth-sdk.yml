@@ -3,7 +3,7 @@ name: Publish auth-sdk
 on:
   push:
     tags:
-      - "auth-sdk/v*"
+      - "auth/v*"
   workflow_dispatch:
 
 permissions:
