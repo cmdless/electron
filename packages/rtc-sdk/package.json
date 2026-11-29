@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/rtc-sdk",
   "description": "RTC SDK: Host and connect to devices over WebRTC, signaled through files every device reaches (@cmdless/folder-sdk), from both node and browser.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "license": "MIT",
   "type": "module",
   "author": {
