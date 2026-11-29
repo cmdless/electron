@@ -21,7 +21,7 @@
       "path": "../../packages/rpc-sdk"
     },
     {
-      "path": "../../packages/rtc-sdk"
+      "path": "../../packages/tunnel-sdk"
     }
   ]
 }

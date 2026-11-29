@@ -12,9 +12,6 @@ export type TrayInfo = { app: typeof TRAY_APP; user: string };
 export const isTrayInfo = (info: unknown): info is TrayInfo =>
   !!info && typeof info === 'object' && (info as TrayInfo).app === TRAY_APP && typeof (info as TrayInfo).user === 'string';
 
-// the channel a tab opens to a tray
-export const TAB_LABEL = 'gh-approvals-tab';
-
 // each dropdown, by name, with its options - action always, environment too
 // for a deployment
 export type Choices = Record<string, string[]>;
@@ -22,8 +19,8 @@ export type Choices = Record<string, string[]>;
 export type Chosen = Record<string, string>;
 
 // what a request is about: who's asking (as the tab says - whoever can
-// write the share can reach the trays, so nothing vouches for it), and the
-// pull request's or run's URL on GitHub
+// read the provider's folder can reach the trays, so nothing vouches for
+// it), and the pull request's or run's URL on GitHub
 export type Target = { user: string; url: string };
 
 export const tabProtocol = defineProtocol(({ side, request }) => ({
