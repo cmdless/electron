@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRtcHost, graphApp, graphAppFolderPath, graphAppFolderSignaling, parseProvider, providerArgs, providerLabel, signalingFor } from './index.js';
-import type { Device, RtcHost } from './index.js';
+import { createGraphAppFolder, filesFor, graphApp, graphAppFolderPath, graphFiles, GraphError, needsSignIn, parseProvider, providerArgs, providerLabel } from './index.js';
+import type { FileChange } from './index.js';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
-// Graph, as much of it as signaling uses, over an in-memory drive: an item
+// Graph, as much of it as files use, over an in-memory drive: an item
 // by path under a root, its content, a folder's children with eTags - and a
 // token it refuses once, and a request it throttles once, to be got past
 function fakeGraph(root: string) {
@@ -76,7 +76,15 @@ test('a command line gives the same provider settings everywhere', () => {
   assert.deepEqual(parseProvider(['dropbox']), { kind: 'dropbox' });
   assert.throws(() => parseProvider(['graph-app-folder', 't']), /tenant id and a client id/);
   assert.throws(() => parseProvider(['ftp']), /dropbox, folder or graph-app-folder/);
-  assert.equal(signalingFor({ kind: 'folder', path: '/tmp' }, () => { throw new Error('a folder has no token'); }).needsPerson(new Error('x')), false);
+  // a folder has no account to ask a token of
+  filesFor({ kind: 'folder', path: '/tmp' }, () => { throw new Error('a folder has no token'); });
+});
+
+test('a refused or missing token needs a sign-in; anything else is waited out', () => {
+  assert.equal(needsSignIn(new GraphError(401, 'InvalidAuthenticationToken', 'expired')), true);
+  assert.equal(needsSignIn(new Error('not signed in')), true);
+  assert.equal(needsSignIn(new GraphError(503, 'serviceNotAvailable', 'busy')), false);
+  assert.equal(needsSignIn(new Error('fetch failed')), false);
 });
 
 test('providerArgs gives back the command line that parses to a provider', () => {
@@ -91,12 +99,12 @@ test('providerArgs gives back the command line that parses to a provider', () =>
   ]) assert.deepEqual(providerArgs(parseProvider(args)), args);
 });
 
-test('hosts signaling through a Graph App folder see each other, and connect', { timeout: 30_000 }, async () => {
+test('files in a Graph App folder are written, read, watched and removed', { timeout: 30_000 }, async () => {
   const root = '/drives/b!team/special/approot';
   const graph = fakeGraph(root);
   const realFetch = globalThis.fetch;
   globalThis.fetch = graph.fetch as typeof fetch;
-  const hosts: RtcHost<unknown>[] = [];
+  const stops: (() => void)[] = [];
   try {
     // the first token is refused, as an expired one would be - asked again
     // with retry, it's refreshed
@@ -106,31 +114,36 @@ test('hosts signaling through a Graph App folder see each other, and connect', {
       if (retry) graph.refuseNoMore();
       return retry ? 'fresh-token' : 'stale-token';
     };
-    const signaling = () => graphAppFolderSignaling(getToken, { type: 'drive', driveId: 'b!team' });
-    const a = createRtcHost(signaling(), {
-      deviceId: 'a', name: 'A', iceServers: [],
-      accept: channel => void channel.pipe.onMessage(text => channel.pipe.send(`a heard ${text}`)),
-    });
-    const b = createRtcHost(signaling(), { deviceId: 'b', name: 'B', iceServers: [] });
-    hosts.push(a, b);
+    const files = () => graphFiles(createGraphAppFolder(getToken, { type: 'drive', driveId: 'b!team' }));
+    const a = files(), b = files();
 
-    await new Promise<void>(resolve => {
-      const seen = (devices: Record<string, Device<unknown>>) => devices.a?.online && resolve();
-      b.onDevices(seen);
-      seen(b.devices);
-    });
-    const link = await b.connect('a');
-    const channel = await link.open('hello');
-    const reply = new Promise<string>(resolve => channel.pipe.onMessage(resolve));
-    channel.pipe.send('b');
-    assert.equal(await reply, 'a heard b');
-    link.close();
+    // a folder nobody's written to is empty, not an error
+    const seen: { changes: FileChange[]; initial: boolean }[] = [];
+    let heard!: () => void;
+    let hearing = new Promise<void>(resolve => { heard = resolve; });
+    const watch = b.watch('/things', async (changes, initial) => {
+      seen.push({ changes, initial });
+      heard();
+      hearing = new Promise<void>(resolve => { heard = resolve; });
+    }, () => 'stop');
+    stops.push(() => watch.stop());
+    await hearing;
+    assert.deepEqual(seen.shift(), { changes: [], initial: true });
+
+    // throttled once, it waits as long as it's asked and goes on
+    await a.write('/things/one.json', '{"n":1}');
+    await hearing;
+    assert.deepEqual(seen.shift(), { changes: [{ name: 'one.json', removed: false }], initial: false });
+    assert.equal(await b.read('/things/one.json'), '{"n":1}');
+
+    await a.remove('/things/one.json');
+    // removing what's gone already isn't an error
+    await a.remove('/things/one.json');
 
     assert.ok(tokens.includes(true), 'a refused token was refreshed');
-    assert.ok(graph.files.has('devices/a.json') && graph.files.has('devices/b.json'));
     assert.ok(graph.calls.every(call => call.includes(`${root}:/`)), 'everything stays in the App folder');
   } finally {
-    await Promise.all(hosts.map(host => host.stop({ offline: false })));
+    for (const stop of stops) stop();
     globalThis.fetch = realFetch;
   }
 });

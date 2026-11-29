@@ -2,8 +2,7 @@ import fs from 'node:fs/promises';
 import { watch as watchFolder } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import path from 'node:path';
-import { fileSignaling } from '../providers.js';
-import type { SignalFiles, SignalingProvider } from '../providers.js';
+import type { Files } from '../files.js';
 
 // how long a watch that failed waits before it tries again
 const RETRY_MS = 10_000;
@@ -21,7 +20,7 @@ const isTemporary = (name: string) => name.endsWith('.tmp');
 // whoever's watching where it happened: on macOS every watch in a process
 // shares one event stream, rebuilt whenever a watch comes or goes, and
 // anything that happens while it's rebuilt is lost.
-export function folderFiles(root: string): SignalFiles {
+export function folderFiles(root: string): Files {
   const at = (relative: string) => path.join(root, ...relative.split('/').filter(Boolean));
   let writes = 0;
 
@@ -121,10 +120,4 @@ export function folderFiles(root: string): SignalFiles {
       return { stop };
     },
   };
-}
-
-// signaling through a folder every device can write to. There's no account:
-// whoever can write the folder is in the group.
-export function folderSignaling(root: string): SignalingProvider {
-  return fileSignaling(folderFiles(root), () => false);
 }

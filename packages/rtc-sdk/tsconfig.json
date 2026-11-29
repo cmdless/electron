@@ -13,6 +13,9 @@
   ],
   "references": [
     {
+      "path": "../../packages/folder-sdk"
+    },
+    {
       "path": "../../packages/rpc-sdk"
     }
   ]

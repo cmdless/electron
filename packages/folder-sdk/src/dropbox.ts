@@ -1,8 +1,7 @@
-// a small Dropbox API client - just what peerlink needs, on fetch, so the
-// daemon and a browser page use the same one
+// a small Dropbox API client - just what files need, on fetch, so node and a
+// browser page use the same one
 
-import { fileSignaling } from './providers.js';
-import type { FileChange, SignalFiles, SignalingProvider } from './providers.js';
+import type { FileChange, Files } from './files.js';
 
 // cmdless's own Dropbox app (peerlink's) - its key is public, as PKCE allows
 export const DROPBOX_APP_KEY = '6bvilhwtvusnqaa';
@@ -143,7 +142,7 @@ const notFound = (error: unknown) => error instanceof DropboxError && error.stat
 
 // a Dropbox app folder as files: a folder is watched by listing it, then
 // longpolling for changes and listing only what changed
-export function dropboxFiles(dropbox: Dropbox): SignalFiles {
+export function dropboxFiles(dropbox: Dropbox): Files {
   const changesOf = (entries: DropboxEntry[]): FileChange[] => entries
     .filter(entry => entry['.tag'] !== 'folder')
     .map(entry => ({ name: entry.name, removed: entry['.tag'] === 'deleted' }));
@@ -195,14 +194,4 @@ export function dropboxFiles(dropbox: Dropbox): SignalFiles {
       };
     },
   };
-}
-
-// signaling through a Dropbox app folder. getToken is the Dropbox client's
-// (see createDropbox); a refused or missing token needs a sign-in - and so
-// does anything else signedOut says does (whatever getToken throws for it).
-export function dropboxSignaling(getToken: (retry: boolean) => Promise<string>, signedOut?: (error: unknown) => boolean): SignalingProvider {
-  return fileSignaling(dropboxFiles(createDropbox(getToken)), error =>
-    (error instanceof DropboxError && error.status === 401)
-    || String((error as Error)?.message ?? error).includes('not signed in')
-    || !!signedOut?.(error));
 }

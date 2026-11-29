@@ -1,6 +1,6 @@
 {
   "name": "@cmdless/rtc-sdk",
-  "description": "RTC SDK: Host and connect to devices over WebRTC, signaled through a provider you choose, from both node and browser.",
+  "description": "RTC SDK: Host and connect to devices over WebRTC, signaled through files every device reaches (@cmdless/folder-sdk), from both node and browser.",
   "version": "0.0.2",
   "license": "MIT",
   "type": "module",
@@ -37,6 +37,7 @@
     "test": "node ../../scripts/run-tests.mjs"
   },
   "dependencies": {
+    "@cmdless/folder-sdk": "*",
     "@cmdless/rpc-sdk": "*",
     "node-datachannel": "0.33.6"
   }

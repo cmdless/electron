@@ -2,7 +2,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { getAppDataPath } from '@cmdless/core/node';
 import type { SettingsState, SettingsUpdate } from '@cmdless/peerlink-sdk';
-import { DEFAULT_HEARTBEAT_SECONDS, DEFAULT_ICE_SERVERS, validProvider } from '@cmdless/rtc-sdk';
+import { validProvider } from '@cmdless/folder-sdk';
+import { DEFAULT_HEARTBEAT_SECONDS, DEFAULT_ICE_SERVERS } from '@cmdless/rtc-sdk';
 
 // settings.json: the daemon's while it runs (it reads it once and writes it
 // whole on every change), anyone's while it doesn't

@@ -32,6 +32,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
+    "@cmdless/folder-sdk": "*",
     "@cmdless/rpc-sdk": "*",
     "@cmdless/rtc-sdk": "*"
   }

@@ -6,8 +6,8 @@
 // just brings that up.
 
 import type { Launch, LaunchCommand } from '@cmdless/ui-sdk';
-import { providerArgs } from '@cmdless/rtc-sdk/node';
-import type { ProviderSettings } from '@cmdless/rtc-sdk/node';
+import { providerArgs } from '@cmdless/folder-sdk/node';
+import type { ProviderSettings } from '@cmdless/folder-sdk/node';
 
 export type ShortcutSettings = {
   appName: string;

@@ -1,3 +1,5 @@
+import { needsSignIn } from '@cmdless/folder-sdk';
+import type { ErrorHandler, Files, Watch } from '@cmdless/folder-sdk';
 import { advertisementPath, answerPath, DEVICES_FOLDER, isOnline, offerPath, signalFolder, SIGNAL_TTL_MS } from './signaling.js';
 import type { Advertisement, Device, SignalAnswer, SignalOffer } from './signaling.js';
 
@@ -19,11 +21,6 @@ export type SignalingProvider = {
   needsPerson(error: unknown): boolean;
 };
 
-export type Watch = { stop(): void };
-
-// a failure: 'stop' ends what failed, 'retry' tries again shortly
-export type ErrorHandler = (error: unknown) => 'stop' | 'retry';
-
 export type DeviceWatchOptions = {
   // left out of what's reported - a host doesn't list itself
   ownDeviceId?: string;
@@ -37,18 +34,6 @@ export type DeviceWatchOptions = {
 // connection it starts has settled, either way - its messages can go then
 export type OfferHandler = (offer: SignalOffer) => Promise<{ answer: SignalAnswer; settled: Promise<unknown> } | undefined>;
 
-// Files a provider keeps - what the providers that carry everything as files
-// are built on. Paths are /-separated from the provider's root.
-export type FileChange = { name: string; removed: boolean };
-export type SignalFiles = {
-  write(path: string, text: string): Promise<void>;
-  read(path: string): Promise<string>;
-  remove(path: string): Promise<void>;
-  // the files in a folder now (none if it isn't there yet), with initial
-  // true, then each change after - until stopped
-  watch(folder: string, onChanges: (changes: FileChange[], initial: boolean) => Promise<void>, onError: ErrorHandler): Watch;
-};
-
 const toDevice = (advertisement: Advertisement): Device => ({
   name: advertisement.name,
   updatedAt: advertisement.updatedAt,
@@ -60,8 +45,10 @@ const toDevice = (advertisement: Advertisement): Device => ({
 // the most often any device writes, so a missed heartbeat shows up in time
 const ONLINE_CHECK_MS = 15_000;
 
-// a provider that carries everything as files, laid out as signaling.ts says
-export function fileSignaling(files: SignalFiles, needsPerson: (error: unknown) => boolean): SignalingProvider {
+// a provider that carries everything as files (@cmdless/folder-sdk's), laid
+// out as signaling.ts says. needsPerson is folder-sdk's needsSignIn unless
+// it's given.
+export function fileSignaling(files: Files, needsPerson: (error: unknown) => boolean = needsSignIn): SignalingProvider {
   return {
     needsPerson,
 

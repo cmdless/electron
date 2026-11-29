@@ -3,8 +3,10 @@
 // through the provider and connects to them over WebRTC - and tabProtocol,
 // on the channel each connection opens.
 
-import { accountSignaling, createRtcHost, DEFAULT_ICE_SERVERS } from '@cmdless/rtc-sdk/browser';
-import type { ConnectOptions, Device, GetToken, IceServer, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/browser';
+import { accountFiles } from '@cmdless/folder-sdk';
+import type { GetToken, ProviderSettings } from '@cmdless/folder-sdk';
+import { createRtcHost, DEFAULT_ICE_SERVERS, fileSignaling } from '@cmdless/rtc-sdk/browser';
+import type { ConnectOptions, Device, IceServer, RtcHost } from '@cmdless/rtc-sdk/browser';
 import { isTrayInfo, TAB_LABEL, tabProtocol } from '../index.js';
 import type { Choices, Chosen, TrayInfo } from '../index.js';
 
@@ -96,7 +98,7 @@ export type CreateTrayClientOptions = TrayClientOptions & {
 // A client in its own RTC host: it watches the trays and connects to them,
 // without being seen itself. stop() ends it, and every connection with it.
 export function createTrayClient({ provider, getToken, user, iceServers = [], onError, onStopped }: CreateTrayClientOptions) {
-  const host = createRtcHost<unknown>(accountSignaling(provider, getToken), {
+  const host = createRtcHost<unknown>(fileSignaling(accountFiles(provider, getToken)), {
     deviceId: crypto.randomUUID(),
     name: user,
     publish: false,

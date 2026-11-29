@@ -13,8 +13,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { LaunchHost, UIHost } from '@cmdless/ui-sdk/node';
 import type { RemoteWindow, TrayMenuItem, TrayParams } from '@cmdless/ui-sdk/node';
-import { accountOf, createRtcHost, parseProvider, providerLabel, providerName, providerUsage, signalingFor } from '@cmdless/rtc-sdk/node';
-import type { IncomingChannel, ProviderSettings, RtcHost } from '@cmdless/rtc-sdk/node';
+import { accountOf, filesFor, parseProvider, providerLabel, providerName, providerUsage } from '@cmdless/folder-sdk/node';
+import type { ProviderSettings } from '@cmdless/folder-sdk/node';
+import { createRtcHost, fileSignaling } from '@cmdless/rtc-sdk/node';
+import type { IncomingChannel, RtcHost } from '@cmdless/rtc-sdk/node';
 import { ensureAuth, providerKey } from '@cmdless/auth-sdk/node';
 import type { ProviderStatus } from '@cmdless/auth-sdk/node';
 import { ghAccounts, ghInstalled, GITHUB_LOGIN, isGitHubLogin, startLogin, tokenFor } from './accounts.js';
@@ -164,10 +166,10 @@ const account = provider && accountOf(provider);
 const auth = account && await ensureAuth(fileURLToPath(import.meta.resolve('@cmdless/auth/daemon')));
 // the broker's sign-in to it, as last heard
 let accountStatus: ProviderStatus['status'] = 'signed-out';
-const signaling = provider && signalingFor(provider, async () => {
+const signaling = provider && fileSignaling(filesFor(provider, async () => {
   if (!auth || !account) throw new Error('not signed in');
   return (await auth.request.getToken({ provider: account, interactive: false })).accessToken;
-});
+}));
 
 // every github.com account gh has, and this one's user if gh hasn't it -
 // choosing one signs in as it, switching to it first if it's someone else;

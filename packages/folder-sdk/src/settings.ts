@@ -1,11 +1,11 @@
-// Which provider a host signals through, as settings: what an app keeps in
-// its config, takes from its command line, and turns into a provider at
-// runtime - the same everywhere, so every app configures it alike.
+// Where the files are, as settings: what an app keeps in its config, takes
+// from its command line, and turns into files at runtime - the same
+// everywhere, so every app configures it alike.
 
-import { dropboxApp, dropboxSignaling } from './dropbox.js';
-import { graphApp, graphAppFolderPath, graphAppFolderSignaling } from './graph.js';
+import { createDropbox, dropboxApp, dropboxFiles, DropboxError } from './dropbox.js';
+import type { Files } from './files.js';
+import { createGraphAppFolder, graphApp, graphAppFolderPath, graphFiles, GraphError } from './graph.js';
 import type { GraphAppFolder } from './graph.js';
-import type { SignalingProvider } from './providers.js';
 
 // a Dropbox app's App folder: cmdless's own app, or yours by its key and a
 // redirect URI registered for it
@@ -167,12 +167,20 @@ export function providerArgs(provider: ProviderSettings): string[] {
 // again with retry when the provider refused the last one
 export type GetToken = (retry: boolean) => Promise<string>;
 
-// the provider its settings name, for one with an account - a folder is
-// node's (see signalingFor there)
-export function accountSignaling(provider: ProviderSettings, getToken: GetToken, signedOut?: (error: unknown) => boolean): SignalingProvider {
+// the files its settings name, for one with an account - a folder is
+// node's (see filesFor there)
+export function accountFiles(provider: ProviderSettings, getToken: GetToken): Files {
   switch (provider.kind) {
-    case 'dropbox': return dropboxSignaling(getToken, signedOut);
-    case 'graph-app-folder': return graphAppFolderSignaling(getToken, provider.folder, signedOut);
-    case 'folder': throw new Error('a folder provider is node\'s - use signalingFor from @cmdless/rtc-sdk/node');
+    case 'dropbox': return dropboxFiles(createDropbox(getToken));
+    case 'graph-app-folder': return graphFiles(createGraphAppFolder(getToken, provider.folder));
+    case 'folder': throw new Error('a folder provider is node\'s - use filesFor from @cmdless/folder-sdk/node');
   }
+}
+
+// whether a failure needs someone to sign in again, rather than waiting
+// out: the provider refused the token, or there's none (getToken threw
+// saying 'not signed in')
+export function needsSignIn(error: unknown) {
+  return ((error instanceof GraphError || error instanceof DropboxError) && error.status === 401)
+    || String((error as Error)?.message ?? error).includes('not signed in');
 }
