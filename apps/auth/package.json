@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/auth",
   "description": "Auth broker daemon: Signs in to OAuth providers, and keeps and refreshes their tokens.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "license": "MIT",
   "type": "module",
   "author": {
