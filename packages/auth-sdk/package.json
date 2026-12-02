@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/auth-sdk",
   "description": "Auth SDK: The protocol and clients for the auth broker, which signs in to OAuth providers and hands out their tokens.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "MIT",
   "type": "module",
   "author": {

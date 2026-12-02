@@ -43,30 +43,30 @@ const GH_DOWNLOAD = 'https://cli.github.com/';
 // how long a requester's name may be - it's only ever shown
 const MOST_USER_LENGTH = 100;
 
-// Run with nothing, it's the tray. Every setting is kept in config.json, set
-// with set - each refused while the tray runs, since it'd be written over:
-// set user <login>: the GitHub account it runs for
-// set provider ...: what tabs find it through - none, and it's on its own
-const USAGE = `usage: ${appName}
+// Run with nothing, it's the tray, with the settings in config.json. Run
+// with a provider (or none), it saves that first, so one command - the one
+// a shortcut shares - sets a machine up and starts it. set user picks the
+// GitHub account without starting it. Either is refused while the tray runs
+// if it changes anything, since the tray would write over it.
+const USAGE = `usage: ${appName} [none | <provider>...]
        ${appName} set user <github login>
-       ${appName} set provider none
-${providerUsage(`${appName} set`, '       ')}`;
+${providerUsage(appName, '       ').replace(new RegExp(`(^ *${appName}) provider `, 'gm'), '$1 ')}`;
 
-// what a set command changes in the config
+// what a run changes in the config: a provider it starts with, or the user
+// it's set to (and stops)
 type Setting = { user: string } | { provider: ProviderSettings | null };
 
 let setting: Setting | undefined;
 try {
   const { positionals } = parseArgs({ allowPositionals: true, options: {} });
-  if (positionals.length) {
-    const [command, name, ...rest] = positionals;
-    if (command !== 'set') throw new Error(`no command ${positionals.join(' ')}`);
-    if (name === 'user') {
-      if (rest.length !== 1 || !isGitHubLogin(rest[0].trim())) throw new Error('set user takes a GitHub login');
-      setting = { user: rest[0].trim() };
-    } else if (name === 'provider') {
-      setting = { provider: rest[0] === 'none' && rest.length === 1 ? null : parseProvider(rest, to => path.resolve(to)) };
-    } else throw new Error(`there's no setting ${name ?? ''}`.trim());
+  const [command, ...rest] = positionals;
+  if (command === 'set') {
+    const [name, ...value] = rest;
+    if (name !== 'user') throw new Error(`there's no setting ${name ?? ''}`.trim());
+    if (value.length !== 1 || !isGitHubLogin(value[0].trim())) throw new Error('set user takes a GitHub login');
+    setting = { user: value[0].trim() };
+  } else if (command !== undefined) {
+    setting = { provider: command === 'none' && !rest.length ? null : parseProvider(positionals, to => path.resolve(to)) };
   }
 } catch (error) {
   console.error(`${firstLine(error)}\n\n${USAGE}`);
@@ -116,8 +116,8 @@ function apply(setting: Setting) {
 
 // Already running, tray and all, so there's nothing more to do here. A
 // setting would be written over by it, so one that changes anything is
-// refused - one that changes nothing is fine, so a shortcut run again just
-// brings the tray up.
+// refused - one that changes nothing is fine, so a shortcut run again
+// leaves the tray as it is.
 if (!host.params.hasSingleInstanceLock) {
   host.dispose();
   if (setting !== undefined) {
@@ -134,8 +134,10 @@ if (!host.params.hasSingleInstanceLock) {
 if (setting !== undefined) {
   console.log(apply(setting));
   await saveConfig();
-  host.dispose();
-  process.exit(0);
+  if ('user' in setting) {
+    host.dispose();
+    process.exit(0);
+  }
 }
 
 // a log in the app's own userData
@@ -231,7 +233,7 @@ function render() {
   const status: Partial<TrayParams> = ghMissing ? { icon: icons.off, tooltip: 'gh isn\'t installed' }
     : !user ? { icon: icons.off, tooltip: 'Choose a GitHub account' }
       : !signedIn ? { icon: icons.off, tooltip: `Log in to GitHub as ${user}` }
-        : !provider ? { icon: icons.off, tooltip: `No provider set - see ${appName} set provider` }
+        : !provider ? { icon: icons.off, tooltip: `No provider set - start ${appName} with one` }
           : !tunnel ? { icon: icons.off, tooltip: `Log in to ${providerName(provider)} to be available to tabs` }
             : !tunnel.url ? { icon: icons.starting, tooltip: 'Opening a tunnel for tabs…' }
               : { icon: icons.on, tooltip: `Available to tabs as ${user}, through ${providerLabel(provider)}` };
