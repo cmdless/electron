@@ -26,7 +26,8 @@ import type { Target } from './lookup.js';
 import { createLog, logFile } from './log.js';
 import { firstLine, writeAtomic } from './util.js';
 import { logViewer } from './logViewer.js';
-import { shortcut } from './shortcuts.js';
+import { SHELLS, shortcut } from './shortcuts.js';
+import type { Shell } from './shortcuts.js';
 import { tabProtocol, TRAY_APP } from '../protocol/index.js';
 import type { Choices, Chosen, TrayInfo } from '../protocol/index.js';
 
@@ -205,7 +206,7 @@ function menu(): TrayMenuItem[] {
           switchAccount(),
           { type: 'separator' },
           { id: 'log-viewer', label: 'Log Viewer...' },
-          { id: 'copy-shortcut', label: 'Copy Shortcut' },
+          copyShortcutMenu(),
           // the provider's account, while it's signed in
           ...(account && accountStatus === 'signed-in' ? [
             { type: 'separator' },
@@ -475,11 +476,22 @@ function showLog() {
 }
 
 // the command that starts this tray with its provider, for anyone else to
-// run - on the clipboard
-async function copyShortcut() {
+// run, by the shell it's typed in - one that can't take it isn't offered
+function copyShortcutMenu(): TrayMenuItem {
+  return {
+    type: 'submenu', label: 'Copy Shortcut', submenu: (Object.keys(SHELLS) as Shell[]).map(shell => ({
+      id: `copy-shortcut:${shell}`, label: SHELLS[shell], enabled: shortcut(pkg.name, config.provider, shell) !== undefined,
+    })),
+  };
+}
+
+// that command, on the clipboard
+async function copyShortcut(shell: Shell) {
+  const command = shortcut(pkg.name, config.provider, shell);
+  if (command === undefined) return;
   try {
-    await host.clipboard.writeText(shortcut(pkg.name, config.provider));
-    log('copied the shortcut');
+    await host.clipboard.writeText(command);
+    log(`copied the shortcut for ${SHELLS[shell]}`);
   } catch (error) {
     log(`couldn't copy the shortcut: ${firstLine(error)}`);
   }
@@ -526,7 +538,10 @@ tray.onEvent(event => {
   if (item === 'gh-check') return void checkGh();
   if (item === 'gh-download') return void host.shell.openExternal(GH_DOWNLOAD);
   if (item === 'log-viewer') return showLog();
-  if (item === 'copy-shortcut') return void copyShortcut();
+  if (item.startsWith('copy-shortcut:')) {
+    const shell = item.slice('copy-shortcut:'.length);
+    if (shell in SHELLS) return void copyShortcut(shell as Shell);
+  }
   if (item === 'provider-login') return void providerLogin();
   if (item === 'provider-logout') return void providerLogout().then(render);
   if (item === 'login-as') return void loginAs();

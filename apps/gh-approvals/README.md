@@ -14,7 +14,7 @@ Run with nothing, it's the tray, with the settings kept in `config.json`. Run wi
 
 ## The tray
 
-- **Login to GitHub ›** / **Logged in as {user} ›** — with **Switch Account ›**: every account gh is signed in to, then **Login As…** for any login. Signing in is gh's own one-time code; choosing someone else restarts the tray as them. Under **Logged in as**: **Log Viewer…**, **Copy Shortcut** (`npx -y @cmdless/gh-approvals` with this provider, as you'd type it: arguments that need it single-quoted, which sh, zsh and PowerShell take but cmd doesn't) and **Logout of {provider}**.
+- **Login to GitHub ›** / **Logged in as {user} ›** — with **Switch Account ›**: every account gh is signed in to, then **Login As…** for any login. Signing in is gh's own one-time code; choosing someone else restarts the tray as them. Under **Logged in as**: **Log Viewer…**, **Copy Shortcut ›** (`npx -y @cmdless/gh-approvals` with this provider, as typed in sh, bash and zsh, PowerShell, or Command Prompt — arguments quoted only where that shell needs it; a provider Command Prompt can't take, with a `%` or `"` in it, isn't offered for it) and **Logout of {provider}**.
 - **Login to {provider}…** — the provider's account, through the [auth broker](../auth).
 
 Once both are signed in, it opens a [Cloudflare quick tunnel](../../packages/tunnel-sdk) and advertises it, with a token, in the provider's `tunnels/` folder: tabs see it, and its icon says so. A tab connects through the tunnel with the token, over plain HTTPS, so it reaches the tray from any network. The token changes every heartbeat (the one before still gets in), and a new tunnel, after cloudflared restarts, has a new address. The tray only answers — it keeps no state of what's waiting on you.
