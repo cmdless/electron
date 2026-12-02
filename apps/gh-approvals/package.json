@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/gh-approvals",
   "description": "GitHub approvals for Teams tabs: the tray they reach to get things approved as you, and the client they reach it with.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "MIT",
   "type": "module",
   "author": {
