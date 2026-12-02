@@ -11,7 +11,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { LaunchHost, UIHost } from '@cmdless/ui-sdk/node';
+import { UIHost } from '@cmdless/ui-sdk/node';
 import type { RemoteWindow, TrayMenuItem, TrayParams } from '@cmdless/ui-sdk/node';
 import { accountOf, filesFor, parseProvider, providerLabel, providerName, providerUsage } from '@cmdless/folder-sdk/node';
 import type { ProviderSettings } from '@cmdless/folder-sdk/node';
@@ -26,7 +26,7 @@ import type { Target } from './lookup.js';
 import { createLog, logFile } from './log.js';
 import { firstLine, writeAtomic } from './util.js';
 import { logViewer } from './logViewer.js';
-import { repoSpec, shortcut } from './shortcuts.js';
+import { shortcut } from './shortcuts.js';
 import { tabProtocol, TRAY_APP } from '../protocol/index.js';
 import type { Choices, Chosen, TrayInfo } from '../protocol/index.js';
 
@@ -45,7 +45,7 @@ const MOST_USER_LENGTH = 100;
 
 // Run with nothing, it's the tray, with the settings in config.json. Run
 // with a provider (or none), it saves that first, so one command - the one
-// a shortcut shares - sets a machine up and starts it. set user picks the
+// Copy Shortcut gives - sets a machine up and starts it. set user picks the
 // GitHub account without starting it. Either is refused while the tray runs
 // if it changes anything, since the tray would write over it.
 const USAGE = `usage: ${appName} [none | <provider>...]
@@ -205,7 +205,7 @@ function menu(): TrayMenuItem[] {
           switchAccount(),
           { type: 'separator' },
           { id: 'log-viewer', label: 'Log Viewer...' },
-          { id: 'add-shortcut', label: 'Add Shortcut' },
+          { id: 'copy-shortcut', label: 'Copy Shortcut' },
           // the provider's account, while it's signed in
           ...(account && accountStatus === 'signed-in' ? [
             { type: 'separator' },
@@ -474,16 +474,14 @@ function showLog() {
     .finally(() => { if (logWindow === opening) logWindow = undefined; });
 }
 
-// the shortcut to this tray, with its provider, kept in the launch tray -
-// choosing it from the menu was the asking
-async function addShortcut() {
-  const launch = shortcut({ appName, packageName: pkg.name, repo: repoSpec(pkg.repository), provider: config.provider });
+// the command that starts this tray with its provider, for anyone else to
+// run - on the clipboard
+async function copyShortcut() {
   try {
-    const result = await LaunchHost.add(launch);
-    log(`shortcut: ${result}`);
-    if (result !== 'unchanged') await host.showNotification({ title: `${appName} shortcut ${result}`, body: 'It\'s under Launch in cmdless launch.' });
+    await host.clipboard.writeText(shortcut(pkg.name, config.provider));
+    log('copied the shortcut');
   } catch (error) {
-    log(`couldn't add the shortcut: ${firstLine(error)}`);
+    log(`couldn't copy the shortcut: ${firstLine(error)}`);
   }
 }
 
@@ -528,7 +526,7 @@ tray.onEvent(event => {
   if (item === 'gh-check') return void checkGh();
   if (item === 'gh-download') return void host.shell.openExternal(GH_DOWNLOAD);
   if (item === 'log-viewer') return showLog();
-  if (item === 'add-shortcut') return void addShortcut();
+  if (item === 'copy-shortcut') return void copyShortcut();
   if (item === 'provider-login') return void providerLogin();
   if (item === 'provider-logout') return void providerLogout().then(render);
   if (item === 'login-as') return void loginAs();
