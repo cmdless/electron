@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compareVersions, execProcess, findLocalBinPath, getInstallPath, getPackageName, newestCachedVersion } from './packages.js';
+import { compareVersions, execProcess, findLocalBinPath, getInstallPath, getPackageName, newestCachedVersion, npmCommand } from './packages.js';
 
 test('execProcess resolves with what the command printed', async () => {
   assert.equal(await execProcess(process.execPath, ['-e', 'console.log("hi")'], process.env), 'hi');
@@ -68,4 +68,31 @@ test('newestCachedVersion picks the newest installed version, ignoring half-made
 
 test('a package meta can\'t see has no local bin, rather than a throw', () => {
   assert.equal(findLocalBinPath('@cmdless/not-a-package', import.meta), null);
+});
+
+test('npm and npx run as node scripts, which spawn runs on every platform', async () => {
+  for (const tool of ['npm', 'npx'] as const) {
+    const { command, args } = npmCommand(tool, ['--version']);
+    assert.equal(command, process.execPath);
+    assert.match(args[0], new RegExp(`${tool}-cli\\.js$`));
+    assert.match(await execProcess(command, args, process.env), /^\d+\.\d+\.\d+/);
+  }
+});
+
+test("npmCommand prefers the npm that started this process", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-'));
+  try {
+    fs.writeFileSync(path.join(folder, 'npm-cli.js'), '');
+    fs.writeFileSync(path.join(folder, 'npx-cli.js'), '');
+    const saved = process.env.npm_execpath;
+    process.env.npm_execpath = path.join(folder, 'npx-cli.js');
+    try {
+      assert.deepEqual(npmCommand('npm', ['view']).args, [path.join(folder, 'npm-cli.js'), 'view']);
+    } finally {
+      if (saved === undefined) delete process.env.npm_execpath;
+      else process.env.npm_execpath = saved;
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true });
+  }
 });

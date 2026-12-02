@@ -17,8 +17,6 @@ function runCommand({ command, args }: CommandLine, log: number) {
   return new Promise<number>((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: os.homedir(), detached: true, stdio: ['ignore', log, log], windowsHide: true,
-      // npx and the like are .cmd files there, which only a shell runs
-      shell: process.platform === 'win32',
     });
     child.once('error', reject);
     child.once('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)));

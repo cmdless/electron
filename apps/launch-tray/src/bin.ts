@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { compareVersions, isPendingService, listenExclusive, rejectService, resolveService } from '@cmdless/core/node';
+import { compareVersions, isPendingService, npmCommand, listenExclusive, rejectService, resolveService } from '@cmdless/core/node';
 import type { DaemonService } from '@cmdless/core/node';
 import { createSocketServer } from '@cmdless/rpc-sdk/node';
 import { commandNames, commandsFor, describeSource, launchProtocol, sameLaunch, sourceKey, validLaunch } from '@cmdless/ui-sdk';
@@ -222,7 +222,8 @@ async function main() {
   });
 
   // whether there's a newer version - shown, never installed
-  void promisify(execFile)('npm', ['view', pkg.name, 'version'], { shell: process.platform === 'win32' })
+  const view = npmCommand('npm', ['view', pkg.name, 'version']);
+  void promisify(execFile)(view.command, view.args)
     .then(({ stdout }) => {
       const latest = stdout.trim();
       if (latest && compareVersions(latest, pkg.version) > 0) {
