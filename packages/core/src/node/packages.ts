@@ -11,9 +11,27 @@ export function getInstallPath(cmdlessRoot: string) {
   return path.join(cmdlessRoot, 'node', 'packages');
 }
 
+// npm or npx as node runs them: their own scripts, from the npm that
+// started this process when one did, or else the one beside node. On
+// Windows they're .cmd files, which spawn won't run without a shell - and a
+// shell would have to have every argument quoted for it.
+export function npmCommand(tool: 'npm' | 'npx', args: string[]) {
+  const script = `${tool}-cli.js`;
+  const node = path.dirname(process.execPath);
+  const cli = [
+    process.env.npm_execpath && path.join(path.dirname(process.env.npm_execpath), script),
+    path.join(node, 'node_modules', 'npm', 'bin', script),
+    path.join(node, '..', 'lib', 'node_modules', 'npm', 'bin', script),
+  ].find(candidate => candidate && fs.existsSync(candidate));
+  return cli ? { command: process.execPath, args: [cli, ...args] } : { command: tool, args };
+}
+
+const npm = (args: string[]) => npmCommand('npm', args);
+
 const decoder = new TextDecoder();
 export async function getLatestPackageVersion(packageName: string) {
-  const stdout = execFileSync("npm", ["view", packageName, "version"]);
+  const view = npm(["view", packageName, "version"]);
+  const stdout = execFileSync(view.command, view.args);
   return decoder.decode(stdout).trim();
 }
 
@@ -83,8 +101,10 @@ export type PackageInstallParams = {
 
 export async function ensurePackage(parameters: PackageInstallParams) {
   const { packageName, version, prefix, cmdlessRoot } = await getPrefix(parameters);
-  if (!fs.existsSync(path.join(prefix, 'node_modules', packageName, 'package.json')))
-    execFileSync("npm", ["install", "--prefix", prefix, `${packageName}@${version}`]);
+  if (!fs.existsSync(path.join(prefix, 'node_modules', packageName, 'package.json'))) {
+    const install = npm(["install", "--prefix", prefix, `${packageName}@${version}`]);
+    execFileSync(install.command, install.args);
+  }
   return { packageName, prefix, cmdlessRoot };
 }
 
@@ -139,13 +159,15 @@ export function execProcess(command: string, args: string[], env: NodeJS.Process
 }
 
 export async function runPackage(packageName: string, prefix: string, args: string[] = [], cmdlessRoot?: string, signal?: AbortSignal) {
-  return execProcess("npm", execPackageArgs(packageName, prefix, args), packageEnv(cmdlessRoot), signal);
+  const exec = npm(execPackageArgs(packageName, prefix, args));
+  return execProcess(exec.command, exec.args, packageEnv(cmdlessRoot), signal);
 }
 
 // unlike runPackage, this is for a long-running process (e.g. an Electron
 // app) - it hands back the live child instead of waiting on it to exit.
 export function spawnPackage(packageName: string, prefix: string, args: string[] = [], env: NodeJS.ProcessEnv = process.env) {
-  return spawn("npm", execPackageArgs(packageName, prefix, args), { stdio: 'inherit', env });
+  const exec = npm(execPackageArgs(packageName, prefix, args));
+  return spawn(exec.command, exec.args, { stdio: 'inherit', env });
 }
 
 export async function runAsPackage(parameters: PackageInstallParams, args: string[] = [], signal?: AbortSignal) {

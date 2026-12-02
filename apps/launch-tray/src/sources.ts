@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describeSource, sourceKey } from '@cmdless/ui-sdk';
 import type { LaunchCommand, LaunchSource } from '@cmdless/ui-sdk';
+import { npmCommand } from '@cmdless/core/node';
 
 // a command line, as it's run
 export type CommandLine = { command: string; args: string[] };
@@ -53,20 +54,17 @@ export function commandLine(source: LaunchSource, { bin, args }: LaunchCommand):
   switch (source.type) {
     case 'npm': {
       const spec = `${source.package}@${source.version ?? 'latest'}`;
-      return { command: 'npx', args: ['-y', ...bin ? ['--package', spec, '--', bin] : [spec], ...args] };
+      return npmCommand('npx', ['-y', ...bin ? ['--package', spec, '--', bin] : [spec], ...args]);
     }
     case 'git':
-      return {
-        command: 'npx',
-        args: [
-          '-y', '@cmdless/gx',
-          ...source.workspace ? ['-w', source.workspace] : [],
-          ...(source.build ?? []).flatMap(script => ['--build', script]),
-          ...bin ? ['--bin', bin] : [],
-          source.ref ? `${source.repo}#${source.ref}` : source.repo,
-          ...args,
-        ],
-      };
+      return npmCommand('npx', [
+        '-y', '@cmdless/gx',
+        ...source.workspace ? ['-w', source.workspace] : [],
+        ...(source.build ?? []).flatMap(script => ['--build', script]),
+        ...bin ? ['--bin', bin] : [],
+        source.ref ? `${source.repo}#${source.ref}` : source.repo,
+        ...args,
+      ]);
     case 'local':
       return { command: process.execPath, args: [localBin(source.path, bin), ...args] };
   }
