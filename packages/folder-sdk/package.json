@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/folder-sdk",
   "description": "Folder SDK: files every device can reach - a OneDrive or SharePoint App folder, Dropbox's, or a synced folder - kept up with, from both node and browser.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "MIT",
   "type": "module",
   "author": {
