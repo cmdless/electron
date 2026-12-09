@@ -1,7 +1,7 @@
 {
   "name": "@cmdless/tunnel-sdk",
   "description": "Tunnel SDK: Host a WebSocket server behind a Cloudflare quick tunnel, advertised with a token in files every device reaches (@cmdless/folder-sdk), and connect to it from node or the browser.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "MIT",
   "type": "module",
   "author": {
