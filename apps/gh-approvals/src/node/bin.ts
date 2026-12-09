@@ -166,12 +166,34 @@ const provider = config.provider;
 // the provider's account, signed in to through the auth broker - which
 // keeps the sign-in for every run after, and for anything else using it
 const account = provider && accountOf(provider);
-const auth = account && await ensureAuth(fileURLToPath(import.meta.resolve('@cmdless/auth/daemon')));
 // the broker's sign-in to it, as last heard
 let accountStatus: ProviderStatus['status'] = 'signed-out';
+// the connection to the broker - made again whenever it goes, starting the
+// broker again if it's gone too, so a broker that stops (or is stopped)
+// only takes the tray offline until the next ask
+type Auth = Awaited<ReturnType<typeof ensureAuth>>;
+const AUTH_DAEMON = fileURLToPath(import.meta.resolve('@cmdless/auth/daemon'));
+// how soon a connection that closed is made again
+const AUTH_RECONNECT_MS = 2_000;
+let authing: Promise<Auth> | undefined;
+function getAuth(): Promise<Auth> {
+  if (authing) return authing;
+  const connecting: Promise<Auth> = authing = ensureAuth(AUTH_DAEMON).then(async connected => {
+    connected.onClose(() => {
+      if (authing !== connecting || leaving) return;
+      authing = undefined;
+      log('lost the auth broker - connecting again');
+      setTimeout(() => void getAuth().catch(error => log(`couldn't reach the auth broker: ${firstLine(error)}`)), AUTH_RECONNECT_MS);
+    });
+    await connected.state.providers.subscribe(followAccount);
+    return connected;
+  });
+  connecting.catch(() => { if (authing === connecting) authing = undefined; });
+  return connecting;
+}
 const files = provider && filesFor(provider, async () => {
-  if (!auth || !account) throw new Error('not signed in');
-  return (await auth.request.getToken({ provider: account, interactive: false })).accessToken;
+  if (!account) throw new Error('not signed in');
+  return (await (await getAuth()).request.getToken({ provider: account, interactive: false })).accessToken;
 });
 
 // every github.com account gh has, and this one's user if gh hasn't it -
@@ -385,7 +407,7 @@ async function leave() {
   if (leaving) return;
   leaving = true;
   await goOffline();
-  auth?.dispose();
+  void authing?.then(connected => connected.dispose(), () => { });
   host.dispose();
   process.exit(0);
 }
@@ -500,24 +522,26 @@ async function copyShortcut(shell: Shell) {
 // the provider's account: signed in to in a window the broker opens, and
 // out of here - either way the broker says so, and the tray follows
 async function providerLogin() {
-  if (!auth || !account) return;
+  if (!account) return;
   accountStatus = 'signing-in';
   await render();
+  let auth: Auth | undefined;
   try {
+    auth = await getAuth();
     await auth.request.getToken({ provider: account, interactive: true });
     log(`logged in to ${providerName(provider!)}`);
   } catch (error) {
     log(`couldn't log in to ${providerName(provider!)}: ${firstLine(error)}`);
   } finally {
     // whatever the broker says now, even if it had nothing new to say
-    followAccount(auth.state.providers.current);
+    followAccount(auth?.state.providers.current);
   }
 }
 
 async function providerLogout() {
-  if (!auth || !account) return;
+  if (!account) return;
   await goOffline();
-  await auth.request.signOut({ provider: account });
+  await (await getAuth()).request.signOut({ provider: account });
   log(`logged out of ${providerName(provider!)}`);
 }
 
@@ -548,7 +572,7 @@ tray.onEvent(event => {
   if (item.startsWith('switch:')) return void switchTo(item.slice('switch:'.length));
 });
 
-if (auth) await auth.state.providers.subscribe(followAccount);
+if (account) await getAuth().catch(error => log(`couldn't reach the auth broker: ${firstLine(error)}`));
 await checkGh();
 // started to switch accounts: signed in as the new one, if gh isn't already
 if (restarting === 'sign-in' && user && signedIn === false) void signIn();
