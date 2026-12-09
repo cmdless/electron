@@ -9,8 +9,13 @@ import type { AccessToken, OAuthProvider, ProviderStatus } from '@cmdless/auth-s
 import { codeFrom, exchangeCode, refresh, startSignIn, TokenRefused } from './oauth.js';
 import type { Tokens } from './oauth.js';
 import { createTokenFiles } from './tokens.js';
+import { createLog } from './log.js';
 
 const tokens = createTokenFiles(path.join(getAppDataPath('auth'), 'tokens'));
+// what the broker did and what went wrong, in log.txt beside the tokens -
+// it's run in the background, so nothing shows its output
+const log = createLog(getAppDataPath('auth'));
+const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // a token this close to expiring is refreshed rather than handed out
 const EXPIRY_MARGIN_MS = 60_000;
@@ -30,6 +35,7 @@ async function main() {
         const key = providerKey(provider);
         tokens.remove(key);
         await setStatus(key, { status: 'signed-out' });
+        log(`signed out of ${key}`);
       });
     },
   });
@@ -65,13 +71,20 @@ async function main() {
         // the window ends with nothing when it's closed instead
         if (!redirectedTo?.startsWith(provider.redirectUri)) throw new Error('sign-in cancelled');
         const code = codeFrom(redirectedTo, attempt.state);
-        return keep(key, await exchangeCode(provider, code, attempt.verifier));
+        const signedIn = keep(key, await exchangeCode(provider, code, attempt.verifier));
+        log(`signed in to ${key}`);
+        return signedIn;
       } catch (error) {
+        log(`couldn't sign in to ${key}: ${reason(error)}`);
         await setStatus(key, { status: 'signed-out', error: (error as Error).message });
         throw error;
       }
     });
   }
+
+  // why each provider's refresh last failed, so a failure that keeps
+  // happening is logged once, and its end with it
+  const failing = new Map<string, string>();
 
   async function resolveToken(provider: OAuthProvider, interactive: boolean): Promise<AccessToken> {
     const key = providerKey(provider);
@@ -80,11 +93,19 @@ async function main() {
 
     if (stored?.refreshToken) {
       try {
-        return keep(key, await refresh(provider, stored.refreshToken), stored);
+        const refreshed = keep(key, await refresh(provider, stored.refreshToken), stored);
+        if (failing.delete(key)) log(`refreshed ${key} again`);
+        return refreshed;
       } catch (error) {
         // a refused refresh token is no good any more; anything else (no
         // network, say) leaves it alone for the next try
-        if (!(error instanceof TokenRefused)) throw error;
+        if (!(error instanceof TokenRefused)) {
+          if (failing.get(key) !== reason(error)) log(`couldn't refresh ${key}: ${reason(error)}`);
+          failing.set(key, reason(error));
+          throw error;
+        }
+        failing.delete(key);
+        log(`${key}'s sign-in was refused, so it's signed out: ${error.message}`);
         tokens.remove(key);
         await setStatus(key, { status: 'signed-out', error: `the stored sign-in no longer works: ${error.message}` });
       }
@@ -117,8 +138,10 @@ async function main() {
   }
 
   await store.update('host', host => { host.status = 'ready'; });
+  log(`started (pid ${process.pid})`);
 
   const stop = () => {
+    log('stopped');
     lock.close();
     process.exit(0);
   };
@@ -130,6 +153,7 @@ async function main() {
 
 main().catch(async error => {
   console.error(error);
+  log(`couldn't start: ${reason(error)}`);
   if (isPendingService()) await rejectService(error).catch(() => { });
   process.exit(1);
 });

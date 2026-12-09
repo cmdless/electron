@@ -18,6 +18,20 @@ export class TokenRefused extends Error { }
 
 const base64url = (bytes: Buffer) => bytes.toString('base64url');
 
+// why a fetch failed: Node's says only "fetch failed", with what went wrong
+// (a lookup, a refused connection, a timeout - one for each address tried)
+// in its cause
+export function fetchFailure(error: unknown): string {
+  const describe = (each: unknown): string => {
+    if (each instanceof AggregateError && each.errors.length) return each.errors.map(describe).join('; ');
+    if (!(each instanceof Error)) return String(each);
+    const { code } = each as NodeJS.ErrnoException;
+    return code && !each.message.includes(code) ? `${code} ${each.message}` : each.message;
+  };
+  const cause = error instanceof Error ? error.cause : undefined;
+  return describe(cause ?? error);
+}
+
 // everything a PKCE sign-in needs for one attempt: where to send the person,
 // and what to check and send back once they return
 export function startSignIn(provider: OAuthProvider) {
@@ -51,13 +65,18 @@ export function codeFrom(redirectedTo: string, expectedState: string) {
 }
 
 async function requestTokens(provider: OAuthProvider, form: Record<string, string>): Promise<Tokens> {
-  const response = await fetch(provider.tokenUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    // the scopes again, for providers (Microsoft's) that want them on every
-    // token request
-    body: new URLSearchParams({ client_id: provider.clientId, ...provider.scopes?.length && { scope: provider.scopes.join(' ') }, ...form }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(provider.tokenUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      // the scopes again, for providers (Microsoft's) that want them on every
+      // token request
+      body: new URLSearchParams({ client_id: provider.clientId, ...provider.scopes?.length && { scope: provider.scopes.join(' ') }, ...form }),
+    });
+  } catch (error) {
+    throw new Error(`couldn't reach ${new URL(provider.tokenUrl).host}: ${fetchFailure(error)}`);
+  }
   const body = await response.json().catch(() => ({})) as TokenResponse;
   if (!response.ok || !body.access_token) {
     const reason = body.error_description ?? body.error ?? `${response.status} ${response.statusText}`;
