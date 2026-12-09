@@ -1,18 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// where a folder's log is
-export const logFile = (folder: string) => path.join(folder, 'log.txt');
-
-// appends timestamped lines to log.txt in a folder - there from the start,
-// so it can be watched. It never throws: a log that can't be written isn't
-// worth stopping for.
+// appends timestamped lines to log.txt in a folder. Each is written before
+// it returns, so a line said just before the broker exits is still there -
+// the broker says little, so that costs nothing. It never throws: a log
+// that can't be written isn't worth stopping for.
 export function createLog(folder: string) {
-  const file = logFile(folder);
-  try {
-    fs.closeSync(fs.openSync(file, 'a'));
-  } catch { /* written to as it can be */ }
+  const file = path.join(folder, 'log.txt');
   return (message: string) => {
-    fs.appendFile(file, `${new Date().toISOString()} ${message}\n`, () => { });
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.appendFileSync(file, `${new Date().toISOString()} ${message}\n`);
+    } catch { /* nowhere to say it */ }
   };
 }
