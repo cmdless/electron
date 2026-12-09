@@ -2,6 +2,7 @@
 // browser page use the same one
 
 import type { FileChange, Files } from './files.js';
+import { reach } from './fetch.js';
 
 // cmdless's own Dropbox app (peerlink's) - its key is public, as PKCE allows
 export const DROPBOX_APP_KEY = '6bvilhwtvusnqaa';
@@ -42,7 +43,7 @@ export class DropboxError extends Error {
 export function createDropbox(getToken: (retry: boolean) => Promise<string>) {
   async function call(url: string, init: (token: string) => RequestInit): Promise<Response> {
     for (const retry of [false, true]) {
-      const response = await fetch(url, init(await getToken(retry)));
+      const response = await reach(url, init(await getToken(retry)));
       if (response.status === 401 && !retry) continue;
       if (!response.ok) {
         const text = await response.text().catch(() => '');
@@ -119,7 +120,7 @@ export function createDropbox(getToken: (retry: boolean) => Promise<string>) {
     // waits (up to timeout seconds) until something changes since cursor.
     // It takes no token - the cursor alone says what to watch.
     async longpoll(cursor: string, timeout = 60, signal?: AbortSignal) {
-      const response = await fetch('https://notify.dropboxapi.com/2/files/list_folder/longpoll', {
+      const response = await reach('https://notify.dropboxapi.com/2/files/list_folder/longpoll', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ cursor, timeout }),

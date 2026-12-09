@@ -3,6 +3,7 @@
 // page use the same one
 
 import type { FileChange, Files } from './files.js';
+import { reach } from './fetch.js';
 
 // where a sign-in is sent back to: Microsoft's own blank page for native
 // apps, offered as a suggested redirect for the Mobile and desktop platform -
@@ -71,7 +72,7 @@ export function createGraphAppFolder(getToken: (retry: boolean) => Promise<strin
     let retried = false;
     for (let attempt = 0; ; attempt++) {
       const token = await getToken(retried);
-      const response = await fetch(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
+      const response = await reach(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
       if (response.status === 401 && !retried) {
         retried = true;
         continue;
